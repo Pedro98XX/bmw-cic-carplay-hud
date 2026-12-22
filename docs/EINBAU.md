@@ -5,6 +5,9 @@
 **CarPlay muss schon installiert sein und laufen.** Du brauchst den Stick, mit dem du CarPlay installiert hast, also den aus
 [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi/releases), Version **2026.12.16**. Dein Ordner `MFI` mit deiner eigenen Identität liegt dort schon drauf.
 
+v1.1 ist genau für diese CarPlay-Version gebaut. Mit einer **Vorabversion 2026.12.19** geht es nicht, CarPlay meldet dann
+[Installation passt nicht](#carplay-meldet-installation-passt-nicht) (englisch „Unsupported Install“).
+
 ## 1. Passt dein Auto?
 
 | HmiMain-Version | HUD-Anzeige |
@@ -37,6 +40,19 @@ Ohne Protokoll geht es über **Extract FS0** im Installationsmenü, dann steht s
 - In der `plugin.log` steht bei Erfolg `cluster arrows ready=1`. Bei `cluster arrows: off` steht der Grund dahinter.
 
 Ohne Route testen: siehe `arrowtest.on` in der [README](../README.md#einschalten).
+
+### CarPlay meldet „Installation passt nicht“
+
+Auf Englisch heißt die Meldung „Unsupported Install“. Die CarPlay-Version im Navi und die `CPL/libcicplay.so` aus diesem Projekt
+passen nicht zusammen, zum Beispiel weil eine Vorabversion 2026.12.19 installiert ist. So behebst du es:
+
+1. Kopiere das komplette CarPlay **2026.12.16** aus den [Releases von bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi/releases) auf den
+   Stick, dazu deinen eigenen Ordner `MFI`.
+2. Installiere es und prüfe, ob CarPlay normal verbindet.
+3. Kopiere danach den Inhalt von `carplay-hud-v1.1.zip` auf denselben Stick und installiere noch einmal.
+
+Willst du deine CarPlay-Version behalten, geh auf deren eigene `CPL/libcicplay.so` zurück, wie unter [Rückweg](#4-rückweg)
+beschrieben. CarPlay läuft dann wie vorher, nur ohne Head-up-Display.
 
 ## 4. Rückweg
 
