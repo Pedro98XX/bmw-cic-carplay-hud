@@ -23,8 +23,7 @@ Ohne Protokoll geht es über **Extract FS0** im Installationsmenü, dann steht s
 ## 2. Einbau
 
 1. **Sicherung:** Kopiere den ganzen Inhalt deines CarPlay-Sticks in einen Ordner auf dem PC. Den brauchst du für den Rückweg.
-2. Lade [`carplay-hud-v1.1.zip`](../download/carplay-hud-v1.1.zip) herunter und entpacke es. Auf der Seite, die sich öffnet, geht das mit dem
-   Pfeil **Download raw file**.
+2. Lade [`carplay-hud-v1.1.zip`](https://github.com/Pedro98XX/bmw-cic-carplay-hud/releases/download/V1.1/carplay-hud-v1.1.zip) herunter und entpacke es.
 3. Kopiere den Inhalt auf den Stick und lass vorhandene Dateien **überschreiben**. Ersetzt werden `CPL/libcicplay.so` und
    `CPLSET/switches.list`, neu ist `CPLSET/arrows.on`. Alles andere bleibt, auch dein Ordner `MFI`.
 4. Auto abstellen, Handy trennen, Navi ganz hochfahren lassen. Dann den Stick in den USB-Anschluss stecken.
