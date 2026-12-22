@@ -103,6 +103,8 @@ Wie das HUD angesprochen wird, steht in [docs/PROTOKOLL.md](docs/PROTOKOLL.md).
   ([Pull Request 36](https://github.com/wdijahah/bmw-cic-mmi/pull/36)). Darauf baut dieses Projekt auf
 - [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto) für die Dokumentation des HUD-Terminals
 - [@isaacrivas10](https://github.com/isaacrivas10) für die Hilfe bei der Analyse
+- **Claude**, die KI von [Anthropic](https://www.anthropic.com), für die Hilfe bei Analyse, Code und Anleitung. Getestet hat
+  alles ein Mensch im echten Auto
 
 ## Lizenz
 
@@ -214,6 +216,8 @@ Reports are welcome. Please include the HmiMain version, the car, its model year
   ([pull request 36](https://github.com/wdijahah/bmw-cic-mmi/pull/36)), which this project is based on
 - [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto) for documenting the HUD terminal
 - [@isaacrivas10](https://github.com/isaacrivas10) for his help with the analysis
+- **Claude**, the AI made by [Anthropic](https://www.anthropic.com), for help with the analysis, the code and the guides. All
+  testing in the car was done by a human
 
 ### Licence
 
