@@ -1,6 +1,6 @@
 # CarPlay-Navigation im originalen Head-up-Display · BMW E60 mit CIC
 
-*[English below](#english)*
+**[English version](#english)**
 
 Zeigt die Abbiegehinweise aus **Apple Maps** im werkseitigen Head-up-Display des BMW E60: Pfeil, Straßenname und
 Entfernung. Gebaut als Erweiterung des CarPlay-Plugins aus
@@ -24,6 +24,18 @@ Entfernung. Gebaut als Erweiterung des CarPlay-Plugins aus
 
 Das ist ein Hobbyprojekt ohne Garantie. Es verändert die Software der Headunit. Benutzung auf eigene Gefahr. Verlass
 dich beim Fahren auf die Straße und die Schilder, nicht auf den Pfeil.
+
+## Was ist hier neu?
+
+m-zeb zeigt die Abbiegepfeile vom iPhone im **Kombiinstrument** eines F11. Von ihm kommen das Auslesen der Route, die
+Pfeilbilder und der Weg durch HmiMain. Neu in diesem Projekt ist:
+
+- das **Head-up-Display** des E60 als Anzeige, mit eigenen Feldern und eigener Adresse
+- die Firmware `B1107-501-1121A` mit eigenen Prüfsummen
+- der Straßenname, auf zwei Zeilen verteilt
+- die Nummer der Ausfahrt im Kreisverkehr
+- Entfernung und Einheit in einem Feld
+- das Abschalten nach 10 Sekunden ohne Daten
 
 ## Was es macht
 
@@ -91,26 +103,98 @@ BMW, Apple, CarPlay und Apple Maps sind Marken ihrer Inhaber. BMW-Firmware ist n
 
 ## English
 
-Shows **Apple Maps** turn-by-turn guidance (arrow, street, distance) in the factory head-up display of a BMW E60 with
-the CIC head unit. It extends the CarPlay plugin of [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi) and
-is based on m-zeb's cluster arrows for the F11
-([PR 36](https://github.com/wdijahah/bmw-cic-mmi/pull/36)).
+Shows **Apple Maps** turn-by-turn guidance in the factory head-up display of the BMW E60: arrow, street name and distance.
+Built as an extension of the CarPlay plugin from
+[wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi). The first picture at the top is a test image in the car.
+The second one is a preview of the arrows, drawn on a PC.
 
-**Status:** tested in **one** car: E60 535d LCI, CIC HIGH, factory HUD, HmiMain `B1107-501-1121A`. Version 1.1 was
-checked on the road: arrow, distance, two-line street names, roundabout exit numbers, and the display clearing when the
-route ends. Only the switch-off after 10 s without data has not been tested in the car yet.
+### Status
 
-**Safety checks:** twelve firmware functions are compared by checksum before anything is switched on. If one differs, the
-HUD stays off. BMW's own guidance always goes first.
+| | |
+|---|---|
+| Tested car | E60 535d LCI with CIC HIGH and factory HUD (**one** car) |
+| Firmware | HmiMain `B1107-501-1121A` |
+| Checked on the road | arrow, street, distance, two-line street names, roundabout exit number, clearing at the end of the route (v1.1) |
+| Not yet checked in the car | switch-off after 10 s without data |
+| Maps app | only Apple Maps tested |
 
-**Limits:** the word "Ausfahrt" (exit) is fixed German text, only Apple Maps has been tested, and the distance bar is
-not used.
+This is a hobby project without any warranty. It changes the software of the head unit. Use it at your own risk. While
+driving, trust the road and the signs, not the arrow.
 
-**Needed:** a working CarPlay plugin from bmw-cic-mmi and **your own MFi identity**. No certificates or keys are
-included; please do not ask for them. Build and switch it on with the commands above. The protocol notes are in
-[docs/PROTOKOLL.md](docs/PROTOKOLL.md) (German).
+### What is new here?
 
-**Thanks:** wdijahah and contributors, m-zeb, JayJay3071, and [@isaacrivas10](https://github.com/isaacrivas10) for help with
-the analysis.
+m-zeb shows the iPhone's turn arrows in the **instrument cluster** of an F11. Reading the route, the arrow pictures and the
+way through HmiMain are his work. New in this project:
 
-Hobby project, no warranty, use at your own risk. Not affiliated with BMW or Apple. GPL-3.0.
+- the **head-up display** of the E60 as the target, with its own areas and address
+- the firmware `B1107-501-1121A` with its own checksums
+- the street name, laid out on two lines
+- the exit number at roundabouts
+- distance and unit in a single area
+- the switch-off after 10 seconds without data
+
+### What it does
+
+- An arrow for every kind of maneuver the iPhone reports, including roundabouts, exits and the destination
+- The street name in capitals on two lines. Long words are hyphenated, and "STRASSE" becomes "STR." when needed
+- At roundabouts, the exit number in front of the street name
+- A route in BMW's own navigation always has priority
+- If the iPhone sends nothing for 10 seconds, the arrow disappears
+- Before anything is switched on, 12 firmware functions are compared by checksum. If one differs, the HUD stays off
+
+**Limits:** The word "Ausfahrt" (exit) is fixed German text. Android Auto shows nothing in the HUD. The distance bar is not
+used.
+
+### How it works
+
+1. Apple Maps sends the route to the CarPlay plugin as data (iAP2 route guidance). Nothing is read from the picture.
+2. The plugin picks the arrow, lays out the street name and builds the drawing commands.
+3. It sends them through HmiMain's own channel to the HUD (MOST FBlock `0x82`), into the areas BMW's navigation made there.
+
+The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+### What you need
+
+1. A working CarPlay plugin from [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), including the coding described
+   there
+2. **Your own MFi identity.** No certificates or keys are included here. Please do not open issues asking for them
+3. To build it: QNX Momentics 6.3 with the SH4 tools, see the instructions of the original project
+
+### Build
+
+```sh
+git clone --recurse-submodules https://github.com/wdijahah/bmw-cic-mmi
+cd bmw-cic-mmi
+git checkout 0c9c3b1
+git submodule update --init --recursive
+git apply /path/to/patches/0001-cluster-arrows-m-zeb-PR36.patch
+git apply /path/to/patches/0002-e60-head-up-display.patch
+git apply /path/to/patches/0003-german-status-line.patch     # optional, changes German menu words only
+python3 cpl/tools/build.py
+```
+
+### Switch it on
+
+Copy the files from `stick/CPLSET/` into the `CPLSET` folder of your CarPlay stick. If there already is a `switches.list`,
+add the two lines to it. To switch it off, delete `arrows.on` from the stick, plug it in again and restart the head unit.
+
+To test it without a route, also create a file `arrowtest.on` containing `1` in `CPLSET`. After connecting, a right arrow
+with "CARPLAY TEST" is shown for about 24 seconds.
+
+### Another car or firmware?
+
+Reports are welcome. Please include the HmiMain version, the car, its model year and the lines with `cluster arrows` from
+`plugin.log`. **Check your logs first:** they may contain routes, street names and device data.
+
+### Thanks
+
+- [wdijahah](https://github.com/wdijahah/bmw-cic-mmi) and contributors for CarPlay on the CIC
+- [m-zeb](https://github.com/m-zeb) for the turn arrows in the F11
+  ([pull request 36](https://github.com/wdijahah/bmw-cic-mmi/pull/36)), which this project is based on
+- [JayJay3071/nbt-android-auto](https://github.com/JayJay3071/nbt-android-auto) for documenting the HUD terminal
+- [@isaacrivas10](https://github.com/isaacrivas10) for his help with the analysis
+
+### Licence
+
+GPL-3.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Not a product of BMW or Apple and not affiliated with them. BMW, Apple,
+CarPlay and Apple Maps are trademarks of their owners. No BMW firmware is included.

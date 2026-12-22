@@ -1,5 +1,7 @@
 # Wie das HUD im E60 angesprochen wird
 
+*[English](PROTOCOL.md)*
+
 Alle Werte stammen aus **einem** E60 LCI mit CIC HIGH, HmiMain `B1107-501-1121A`. In anderen Autos können Adresse und
 Nummern abweichen. Das Plugin liest sie deshalb zur Laufzeit aus und benutzt keine festen Werte.
 
