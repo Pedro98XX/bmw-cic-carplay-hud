@@ -22,7 +22,8 @@ the install menu; the version is then in `CICVER/L6Version.txt`. Never pass on `
 ## 2. Installation
 
 1. **Backup:** copy everything on your CarPlay stick to a folder on your PC. You need it for the way back.
-2. Download `carplay-hud-v1.1.zip` from the [releases](https://github.com/Pedro98XX/bmw-cic-carplay-hud/releases) and unpack it.
+2. Download [`carplay-hud-v1.1.zip`](../download/carplay-hud-v1.1.zip) and unpack it. On the page that opens, use the arrow **Download raw
+   file**.
 3. Copy the contents to the stick and let them **overwrite** existing files. This replaces `CPL/libcicplay.so` and
    `CPLSET/switches.list` and adds `CPLSET/arrows.on`. Everything else stays, including your `MFI` folder.
 4. Park the car, disconnect the phone and let the head unit start up completely. Then plug the stick into the USB port.

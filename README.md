@@ -64,7 +64,7 @@ nicht benutzt.
 
 ## Einbauen
 
-Am einfachsten geht es mit der fertigen Datei `carplay-hud-v1.1.zip` aus den [Releases](https://github.com/Pedro98XX/bmw-cic-carplay-hud/releases). Sie wird auf den vorhandenen CarPlay-Stick
+Am einfachsten geht es mit der fertigen Datei `carplay-hud-v1.1.zip` aus dem Ordner [download](download). Sie wird auf den vorhandenen CarPlay-Stick
 kopiert. Schritt für Schritt, mit Versionsprüfung und Rückweg: **[docs/EINBAU.md](docs/EINBAU.md)**
 
 ## Selbst bauen
@@ -177,7 +177,7 @@ The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ### Install
 
-The easiest way is the ready-made file `carplay-hud-v1.1.zip` from the [releases](https://github.com/Pedro98XX/bmw-cic-carplay-hud/releases). It is copied to your existing CarPlay stick. Step
+The easiest way is the ready-made file `carplay-hud-v1.1.zip` from the [download](download) folder. It is copied to your existing CarPlay stick. Step
 by step, including the version check and the way back: **[docs/INSTALL.md](docs/INSTALL.md)**
 
 ### Build it yourself
