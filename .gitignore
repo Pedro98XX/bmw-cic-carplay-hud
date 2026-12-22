@@ -1,0 +1,22 @@
+# Schluessel, Zertifikate, Protokolle und Firmware gehoeren nie in dieses Repository
+MFI/
+*.pk8
+*.p7b
+*.pem
+*.KEY
+*.key
+*.CRT
+*.crt
+CPLOGS/
+CODINGLOG/
+*.log
+*.core
+*.TXT
+*.so
+*.elf
+*.0pa
+*.0da
+*.0pb
+HmiMain*
+CicHigh*
+*.o

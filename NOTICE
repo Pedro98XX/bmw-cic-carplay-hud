@@ -1,0 +1,15 @@
+bmw-cic-carplay-hud
+Copyright (C) 2026 the contributors of this repository
+
+The patches change CPL-CIC_Plugin (https://github.com/wdijahah/bmw-cic-mmi, directory cpl/),
+Copyright (C) 2026 CPL-CIC_Plugin contributors, licensed under the GNU General Public License,
+version 3. These changes are under the same licence (LICENSE).
+
+patches/0001-cluster-arrows-m-zeb-PR36.patch is the unchanged commit 6dcd3c5 by m-zeb
+(https://github.com/wdijahah/bmw-cic-mmi/pull/36).
+
+The commands of the drawing terminal follow the documentation in JayJay3071/nbt-android-auto.
+
+A built CarPlay stick contains further components with their own licences (among them parts under
+PolyForm Noncommercial 1.0.0 and Realtek firmware). They are not in this repository; see NOTICE of
+bmw-cic-mmi before you pass a build on.

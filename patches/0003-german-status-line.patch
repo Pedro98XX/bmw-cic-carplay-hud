@@ -1,0 +1,13 @@
+diff --git a/cpl/src/cic/cpl_i18n.h b/cpl/src/cic/cpl_i18n.h
+index 57d244e..f062870 100644
+--- a/cpl/src/cic/cpl_i18n.h
++++ b/cpl/src/cic/cpl_i18n.h
+@@ -46,7 +46,7 @@ static const char kCplWords[] =
+     CPL_MSG_BTN_CONNECT "|" CPL_MSG_BTN_DISCONNECT "|" CPL_MSG_BTN_AUTO "|" CPL_MSG_BTN_LOGS "|"
+     CPL_MSG_SET_AUTO "|" CPL_MSG_SET_LOG "|" CPL_MSG_SET_ON "|" CPL_MSG_SET_OFF "|" CPL_MSG_AUTO_WAIT "|"
+     CPL_MSG_AUTO_CRASH "|" CPL_MSG_AUTO_NO_HMI "|" CPL_MSG_AUTO_NO_USB "|" CPL_MSG_AUTO_PAUSE "\n"   /* en */
+-    "Verbinden|Trennen|Autostart|Protokolle|Autostart:| Protokoll:|ein|aus|wartet|Absturz|HMI fehlt|USB fehlt|Pause\n"   /* de */
++    "Verbinden|Trennen|Autostart|Protokolle|Autostart | Protokoll |[x]|[ ]|wartet|Absturz|HMI fehlt|USB fehlt|Pause\n"   /* de */
+     "Connexion|Déconnexion|Ouverture auto|Journaux|Auto :| Journal :|oui|non|attente|plantage|HMI absent|USB absent|pause\n"   /* fr */
+     "Collega|Scollega|Avvio automatico|Registri|Avvio:| Registro:|sì|no|attesa|errore|HMI assente|USB assente|pausa\n"   /* it */
+     "Conectar|Desconectar|Autoinicio|Registros|Inicio:| Registro:|sí|no|espera|bloqueo|HMI ausente|USB ausente|pausa\n"   /* es */
