@@ -6,6 +6,11 @@ Zeigt die Abbiegehinweise aus **Apple Maps** im werkseitigen Head-up-Display des
 Entfernung. Gebaut als Erweiterung des CarPlay-Plugins aus
 [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi).
 
+> [!IMPORTANT]
+> **CarPlay muss vorher schon installiert sein und laufen.** Dieses Projekt rüstet kein CarPlay nach, es bringt nur die
+> Navigation von CarPlay ins Head-up-Display. Installiere zuerst [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi)
+> und prüfe, dass CarPlay auf dem CIC funktioniert. Erst danach kommt dieses Projekt dazu.
+
 ![Test im Auto](docs/hud-carplay-test.jpg)
 
 *Testbild im E60. Darunter eine am PC berechnete Vorschau, keine Fotos:*
@@ -51,7 +56,7 @@ nicht benutzt.
 
 ## Das wird gebraucht
 
-1. Ein laufendes CarPlay-Plugin aus [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), samt der dort
+1. **Zuerst CarPlay:** ein bereits installiertes und laufendes CarPlay-Plugin aus [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), samt der dort
    beschriebenen Codierung
 2. **Eine eigene MFi-Identität.** Hier sind keine Zertifikate und keine Schlüssel enthalten. Bitte auch nicht per
    Issue danach fragen
@@ -108,6 +113,11 @@ Built as an extension of the CarPlay plugin from
 [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi). The first picture at the top is a test image in the car.
 The second one is a preview of the arrows, drawn on a PC.
 
+> [!IMPORTANT]
+> **CarPlay must already be installed and working.** This project does not add CarPlay to the car, it only brings
+> CarPlay's navigation to the head-up display. First install [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi)
+> and make sure CarPlay runs on your CIC. Only then add this project.
+
 ### Status
 
 | | |
@@ -155,7 +165,7 @@ The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ### What you need
 
-1. A working CarPlay plugin from [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), including the coding described
+1. **CarPlay first:** an already installed and working CarPlay plugin from [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), including the coding described
    there
 2. **Your own MFi identity.** No certificates or keys are included here. Please do not open issues asking for them
 3. To build it: QNX Momentics 6.3 with the SH4 tools, see the instructions of the original project
