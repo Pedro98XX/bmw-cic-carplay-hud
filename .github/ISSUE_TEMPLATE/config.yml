@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Einbau und Rückweg
+    url: https://github.com/Pedro98XX/bmw-cic-carplay-hud/blob/main/docs/EINBAU.md
+    about: Anleitung auf Deutsch, mit Versionsprüfung.
+  - name: Installation and way back
+    url: https://github.com/Pedro98XX/bmw-cic-carplay-hud/blob/main/docs/INSTALL.md
+    about: Guide in English, including the version check.
+  - name: Problem mit CarPlay selbst / Problem with CarPlay itself
+    url: https://github.com/wdijahah/bmw-cic-mmi
+    about: CarPlay ohne HUD gehört ins Originalprojekt. CarPlay without the HUD belongs to the original project.

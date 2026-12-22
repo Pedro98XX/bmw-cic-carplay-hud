@@ -1,0 +1,77 @@
+name: Bericht / Report
+description: Es läuft, es läuft nicht, oder eine andere Firmware. It works, it does not work, or another firmware.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Nichts Privates anhängen:** keine Zertifikate, keine Schlüssel, kein `fs0.img`. Logs können Routen, Straßennamen und Gerätedaten enthalten, bitte vorher durchsehen.
+
+        **Do not attach anything private:** no certificates, no keys, no `fs0.img`. Logs may contain routes, street names and device data, please check them first.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Worum geht es? / What is it about?
+      options:
+        - Es läuft / It works
+        - Es läuft nicht richtig / Something is wrong
+        - Andere Firmware / Another firmware
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: Auto und Baujahr / Car and year
+      placeholder: E60 535d LCI, 2009
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: HmiMain-Version / HmiMain version
+      description: Siehe docs/EINBAU.md, Punkt 1. See docs/INSTALL.md, section 1.
+      placeholder: B1107-501-1121A
+    validations:
+      required: true
+  - type: dropdown
+    id: hud
+    attributes:
+      label: Head-up-Display ab Werk? / Factory head-up display?
+      options:
+        - Ja / Yes
+        - Nein / No
+        - Weiß nicht / Not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version dieses Projekts / Version of this project
+      placeholder: v1.1
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: iPhone, iOS und Karten-App / iPhone, iOS and maps app
+      placeholder: iPhone 17, iOS 27.2, Apple Maps
+  - type: textarea
+    id: what
+    attributes:
+      label: Was passiert? / What happens?
+      description: Was hast du gemacht, was sollte kommen, was kam stattdessen? What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Zeilen mit "cluster arrows" aus der plugin.log / Lines with "cluster arrows" from plugin.log
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Vor dem Absenden / Before you submit
+      options:
+        - label: CarPlay lief schon vor dem Einbau dieses Projekts. / CarPlay already worked before I added this project.
+          required: true
+        - label: Es sind keine Zertifikate, Schlüssel oder privaten Daten dabei. / No certificates, keys or private data are included.
+          required: true

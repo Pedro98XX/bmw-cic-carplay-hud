@@ -60,9 +60,14 @@ nicht benutzt.
    beschriebenen Codierung
 2. **Eine eigene MFi-Identität.** Hier sind keine Zertifikate und keine Schlüssel enthalten. Bitte auch nicht per
    Issue danach fragen
-3. Zum Bauen: QNX Momentics 6.3 mit den SH4-Werkzeugen, siehe Anleitung des Originalprojekts
+3. Nur zum Selberbauen: QNX Momentics 6.3 mit den SH4-Werkzeugen, siehe Anleitung des Originalprojekts
 
-## Bauen
+## Einbauen
+
+Am einfachsten geht es mit der fertigen Datei `carplay-hud-v1.1.zip` aus den [Releases](https://github.com/Pedro98XX/bmw-cic-carplay-hud/releases). Sie wird auf den vorhandenen CarPlay-Stick
+kopiert. Schritt für Schritt, mit Versionsprüfung und Rückweg: **[docs/EINBAU.md](docs/EINBAU.md)**
+
+## Selbst bauen
 
 ```sh
 git clone --recurse-submodules https://github.com/wdijahah/bmw-cic-mmi
@@ -78,8 +83,8 @@ python3 cpl/tools/build.py
 ## Einschalten
 
 Die Dateien aus `stick/CPLSET/` auf den CarPlay-Stick in den Ordner `CPLSET` legen. Steht dort schon eine
-`switches.list`, die beiden Zeilen ergänzen. Zum Ausschalten `arrows.on` vom Stick löschen, neu einstecken und das Navi
-neu starten.
+`switches.list`, die Zeilen `arrows.on` und `arrowtest.on` ergänzen. In der fertigen Datei ist das schon erledigt. Zum
+Ausschalten siehe [Rückweg](docs/EINBAU.md#4-rückweg).
 
 Für einen Test ohne Route zusätzlich eine Datei `arrowtest.on` mit dem Inhalt `1` in `CPLSET` anlegen. Nach dem Verbinden erscheint
 dann rund 24 Sekunden lang ein Rechtspfeil mit „CARPLAY TEST“.
@@ -168,9 +173,14 @@ The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 1. **CarPlay first:** an already installed and working CarPlay plugin from [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), including the coding described
    there
 2. **Your own MFi identity.** No certificates or keys are included here. Please do not open issues asking for them
-3. To build it: QNX Momentics 6.3 with the SH4 tools, see the instructions of the original project
+3. Only to build it yourself: QNX Momentics 6.3 with the SH4 tools, see the instructions of the original project
 
-### Build
+### Install
+
+The easiest way is the ready-made file `carplay-hud-v1.1.zip` from the [releases](https://github.com/Pedro98XX/bmw-cic-carplay-hud/releases). It is copied to your existing CarPlay stick. Step
+by step, including the version check and the way back: **[docs/INSTALL.md](docs/INSTALL.md)**
+
+### Build it yourself
 
 ```sh
 git clone --recurse-submodules https://github.com/wdijahah/bmw-cic-mmi
@@ -186,7 +196,8 @@ python3 cpl/tools/build.py
 ### Switch it on
 
 Copy the files from `stick/CPLSET/` into the `CPLSET` folder of your CarPlay stick. If there already is a `switches.list`,
-add the two lines to it. To switch it off, delete `arrows.on` from the stick, plug it in again and restart the head unit.
+add the lines `arrows.on` and `arrowtest.on` to it. The ready-made file already contains this. To switch it off, see
+[Way back](docs/INSTALL.md#4-way-back).
 
 To test it without a route, also create a file `arrowtest.on` containing `1` in `CPLSET`. After connecting, a right arrow
 with "CARPLAY TEST" is shown for about 24 seconds.
