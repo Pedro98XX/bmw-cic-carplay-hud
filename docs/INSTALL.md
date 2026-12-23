@@ -83,9 +83,11 @@ To test without a route, see `arrowtest.on` in the [README](../README.md#switch-
 
 ### CarPlay works, but the head-up display stays dark
 
-1. Start a route in **BMW's navigation**. If its arrows do not show up in the head-up display either, or the navigation is
-   greyed out, ours cannot appear: BMW's navigation creates the areas in the display. A retrofitted CIC often lacks the
-   activation codes (FSC) for it.
+1. Check the coding of the **HUD module** (E60/E61/E63/E64, NCS Expert): `NAVI_AUSSTATTUNG` must be `low_guiding`. BMW uses
+   `high_guiding` only for Japan, Korea, China and Taiwan; the display then answers none of the navigation's commands. This
+   was the reason in one tester's car, not the missing activation code (FSC) as this page said before. Also use the normal view, not
+   the M view, and tick navigation in the iDrive settings of the head-up display. Then start a route in **BMW's navigation**, if yours is
+   activated: its arrows have to show up, too.
 2. `plugin.log` then says `BMW's areas kind=1 connected=0` with nothing but zeros, and `areas were not found`. In a car that
    fits it says `connected=1`, followed by the numbers of the areas.
 3. If BMW's arrows show up but ours do not: with v1.1 and v1.2, wait 3 minutes after the start before you plug in the phone. v1.3 goes on
@@ -126,7 +128,7 @@ For a CIC that only has Android Auto. You do not need CarPlay, an iPhone or MFi 
 **What you need**
 
 - CIC HIGH with HmiMain `B1107-501-1121A`, `-1123B` or `-1123S`. `-1123B` is not confirmed in a car yet
-- the factory head-up display, and BMW's own navigation shows its arrows in it (activation codes, FSC)
+- the factory head-up display, coded with `NAVI_AUSSTATTUNG = low_guiding` (E60/E61/E63/E64). Not checked yet with this version: a BMW navigation that is not activated (FSC)
 - [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto/releases) in exactly version **1.1.3**, installed and working
 
 **Installation**

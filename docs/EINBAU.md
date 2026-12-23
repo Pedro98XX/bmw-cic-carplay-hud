@@ -83,9 +83,11 @@ Ohne Route testen: siehe `arrowtest.on` in der [README](../README.md#einschalten
 
 ### CarPlay läuft, aber das HUD bleibt dunkel
 
-1. Starte eine Route im **BMW-Navi**. Kommen auch dessen Pfeile nicht ins HUD oder ist die Navigation ausgegraut, können
-   unsere ebenfalls nicht erscheinen: Das BMW-Navi legt die Felder im HUD an. Bei einem nachgerüsteten CIC fehlen dafür oft
-   die Freischaltcodes (FSC).
+1. Prüfe die Codierung vom **HUD-Steuergerät** (E60/E61/E63/E64, NCS Expert): `NAVI_AUSSTATTUNG` muss `low_guiding` sein.
+   `high_guiding` nimmt BMW nur für Japan, Korea, China und Taiwan, das HUD antwortet dann auf keinen Navi-Befehl. Bei einem
+   Tester war das der Grund und nicht der fehlende Freischaltcode (FSC), anders als hier vorher stand. Nimm außerdem die normale
+   Ansicht statt der M-Ansicht und setz in den iDrive-Einstellungen vom HUD den Haken bei Navigation. Starte dann eine Route im
+   **BMW-Navi**, falls es freigeschaltet ist: Dessen Pfeile müssen ebenfalls kommen.
 2. In der `plugin.log` steht dann `BMW's areas kind=1 connected=0` mit lauter Nullen und `areas were not found`. Bei
    einem passenden Auto steht dort `connected=1` und dahinter die Nummern der Felder.
 3. Kommen die BMW-Pfeile, unsere aber nicht: Mit v1.1 und v1.2 nach dem Start 3 Minuten warten, dann erst das Handy anstecken. v1.3 sucht
@@ -127,7 +129,7 @@ stattdessen [Punkt 2](#2-einbau) und [Punkt 3](#3-android-auto-im-hud-ab-v12).
 **Voraussetzungen**
 
 - CIC HIGH mit HmiMain `B1107-501-1121A`, `-1123B` oder `-1123S`. `-1123B` ist noch nicht im Auto bestätigt
-- Head-up-Display ab Werk, und das BMW-Navi zeigt seine Pfeile darin (Freischaltung, FSC)
+- Head-up-Display ab Werk, codiert mit `NAVI_AUSSTATTUNG = low_guiding` (E60/E61/E63/E64). Noch nicht geprüft mit dieser Version: ein nicht freigeschaltetes BMW-Navi (FSC)
 - [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto/releases) in genau der Version **1.1.3** ist installiert und läuft
 
 **Einbau**
