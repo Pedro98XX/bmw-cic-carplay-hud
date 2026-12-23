@@ -72,10 +72,10 @@ Die Reihenfolge ist fest: BMW-Navi vor CarPlay vor Android Auto.
 | Getestete Autos | E60 535d LCI (v1.1 und v1.3), laut Rückmeldung ein E70 (v1.2), ein [F02 760Li von 2010](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues/4) (v1.3, CarPlay mit iPhone), ein E61 von 2008 und ein F13 von 2012 (v1.4, nur Android Auto) |
 | Firmware | HmiMain `B1107-501-1121A`, im F13 `B1107-501-1123S` |
 | Android Auto | Pfeile im E60 mit v1.3 und im E70 mit v1.2 |
-| Android Auto ohne CarPlay | v1.4 im E61: Menü, Pfeil, Straßenname (auch kyrillisch) und Balken. Im F13 läuft es laut Rückmeldung, Einzelheiten folgen |
+| Android Auto ohne CarPlay | v1.4 im E61: Menü, Pfeil, Straßenname (auch kyrillisch) und Balken. Im F13 auf der Straße getestet: Pfeil, Straßenname (auch griechisch), Entfernung und Balken. Ist das HUD aus, erscheint die Navigation dort im Kombiinstrument. In F-Modellen hat der Straßenname nur eine Zeile, lange Namen werden abgeschnitten |
 | Apple Maps | mit v1.1 auf der Straße: Pfeil, Straße, Entfernung, zweizeilige Straßennamen, Ausfahrtnummer im Kreisverkehr, Ausblenden am Ende der Route |
 | Noch nicht einzeln im Auto geprüft | Andere Sprachen als Deutsch und Englisch, `street.on` |
-| Karten-Apps | Apple Maps und Google Maps bestätigt, beide mit Balken. Yandex Navigator laut Rückmeldung (v1.2). Waze ist vorgesehen |
+| Karten-Apps | Apple Maps und Google Maps bestätigt, beide mit Balken. Waze im F13 bestätigt (v1.4), Yandex Navigator laut Rückmeldung (v1.2) |
 
 Das ist ein Hobbyprojekt ohne Garantie. Es verändert die Software der Headunit. Benutzung auf eigene Gefahr. Verlass
 dich beim Fahren auf die Straße und die Schilder, nicht auf den Pfeil.
@@ -249,10 +249,10 @@ The order is fixed: BMW's navigation, then CarPlay, then Android Auto.
 | Tested cars | E60 535d LCI (v1.1 and v1.3), and according to reports an E70 (v1.2), an [F02 760Li from 2010](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues/4) (v1.3, CarPlay with an iPhone), an E61 from 2008 and an F13 from 2012 (v1.4, Android Auto only) |
 | Firmware | HmiMain `B1107-501-1121A`, in the F13 `B1107-501-1123S` |
 | Android Auto | arrows in the E60 with v1.3 and in the E70 with v1.2 |
-| Android Auto without CarPlay | v1.4 in the E61: menu, arrow, street name (Cyrillic, too) and bar. In the F13 it works according to a report, details to follow |
+| Android Auto without CarPlay | v1.4 in the E61: menu, arrow, street name (Cyrillic, too) and bar. In the F13, tested on the road: arrow, street name (Greek, too), distance and bar. With the head-up display off, the guidance shows up in the instrument cluster there. F models have one line for the street name, long names are cut |
 | Apple Maps | on the road with v1.1: arrow, street, distance, two-line street names, roundabout exit number, clearing at the end of the route |
 | Not yet checked one by one in a car | Languages other than German and English, `street.on` |
-| Maps apps | Apple Maps and Google Maps confirmed, both with the bar. Yandex Navigator according to a report (v1.2). Waze is supported by design |
+| Maps apps | Apple Maps and Google Maps confirmed, both with the bar. Waze confirmed in the F13 (v1.4), Yandex Navigator according to a report (v1.2) |
 
 This is a hobby project without any warranty. It changes the software of the head unit. Use it at your own risk. While
 driving, trust the road and the signs, not the arrow.
