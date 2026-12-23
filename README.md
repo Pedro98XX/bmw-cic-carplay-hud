@@ -81,7 +81,10 @@ wird nicht benutzt.
    beschriebenen Codierung
 2. **Eine eigene MFi-Identität.** Hier sind keine Zertifikate und keine Schlüssel enthalten. Bitte auch nicht per
    Issue danach fragen
-3. Nur zum Selberbauen: QNX Momentics 6.3 mit den SH4-Werkzeugen, siehe Anleitung des Originalprojekts
+3. **Ein freigeschaltetes BMW-Navi.** Die Felder im HUD legt das BMW-Navi an, wir zeichnen nur hinein. Ist die Navigation im
+   CIC ausgegraut, zum Beispiel bei einem nachgerüsteten CIC ohne passende Freischaltcodes (FSC), läuft CarPlay trotzdem,
+   das HUD bleibt aber dunkel. So war es bei einem Tester
+4. Nur zum Selberbauen: QNX Momentics 6.3 mit den SH4-Werkzeugen, siehe Anleitung des Originalprojekts
 
 ## Einbauen
 
@@ -225,7 +228,10 @@ The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 1. **CarPlay first:** an already installed and working CarPlay plugin from [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), including the coding described
    there
 2. **Your own MFi identity.** No certificates or keys are included here. Please do not open issues asking for them
-3. Only to build it yourself: QNX Momentics 6.3 with the SH4 tools, see the instructions of the original project
+3. **An activated BMW navigation.** BMW's navigation creates the areas in the head-up display, we only draw into them. If the
+   navigation is greyed out on the CIC, for example on a retrofitted CIC without matching activation codes (FSC), CarPlay
+   still works but the head-up display stays dark. One tester had exactly this
+4. Only to build it yourself: QNX Momentics 6.3 with the SH4 tools, see the instructions of the original project
 
 ### Install
 

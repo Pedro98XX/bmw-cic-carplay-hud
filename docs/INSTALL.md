@@ -71,6 +71,15 @@ go back completely: copy the old `AAP/libcicaa.so` from your backup to the Andro
 
 To test without a route, see `arrowtest.on` in the [README](../README.md#switch-it-on).
 
+### CarPlay works, but the head-up display stays dark
+
+1. Start a route in **BMW's navigation**. If its arrows do not show up in the head-up display either, or the navigation is
+   greyed out, ours cannot appear: BMW's navigation creates the areas in the display. A retrofitted CIC often lacks the
+   activation codes (FSC) for it.
+2. `plugin.log` then says `BMW's areas kind=1 connected=0` with nothing but zeros, and `areas were not found`. In a car that
+   fits it says `connected=1`, followed by the numbers of the areas.
+3. If BMW's arrows show up but ours do not: wait 3 minutes after the start before you plug in the iPhone.
+
 ### CarPlay says "Unsupported Install"
 
 The CarPlay version on your CIC and `CPL/libcicplay.so` from this project do not match. Take the file that belongs to

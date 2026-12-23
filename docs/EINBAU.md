@@ -71,6 +71,15 @@ aktualisieren. Ganz zurück: die alte `AAP/libcicaa.so` aus der Sicherung auf de
 
 Ohne Route testen: siehe `arrowtest.on` in der [README](../README.md#einschalten).
 
+### CarPlay läuft, aber das HUD bleibt dunkel
+
+1. Starte eine Route im **BMW-Navi**. Kommen auch dessen Pfeile nicht ins HUD oder ist die Navigation ausgegraut, können
+   unsere ebenfalls nicht erscheinen: Das BMW-Navi legt die Felder im HUD an. Bei einem nachgerüsteten CIC fehlen dafür oft
+   die Freischaltcodes (FSC).
+2. In der `plugin.log` steht dann `BMW's areas kind=1 connected=0` mit lauter Nullen und `areas were not found`. Bei
+   einem passenden Auto steht dort `connected=1` und dahinter die Nummern der Felder.
+3. Kommen die BMW-Pfeile, unsere aber nicht: Nach dem Start 3 Minuten warten, dann erst das iPhone anstecken.
+
 ### CarPlay meldet „Installation passt nicht“
 
 Auf Englisch heißt die Meldung „Unsupported Install“. Die CarPlay-Version im Navi und die `CPL/libcicplay.so` aus diesem Projekt
