@@ -9,7 +9,7 @@
 
 | Deine CarPlay-Version | Datei | Stand |
 |---|---|---|
-| **2026.12.19-pr2** | `carplay-hud-v1.3.zip` | empfohlen, Android Auto im E60 getestet |
+| **2026.12.19-pr2** | `carplay-hud-v1.3.zip` | empfohlen, Android Auto mit Google Maps im E60 getestet |
 | **2026.12.16** | `carplay-hud-v1.1.zip` | Apple Maps im E60 auf der Straße getestet |
 
 Passt beides nicht zusammen, meldet CarPlay [Installation passt nicht](#carplay-meldet-installation-passt-nicht) (englisch

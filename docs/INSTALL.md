@@ -9,7 +9,7 @@
 
 | Your CarPlay version | File | Status |
 |---|---|---|
-| **2026.12.19-pr2** | `carplay-hud-v1.3.zip` | recommended, Android Auto tested in an E60 |
+| **2026.12.19-pr2** | `carplay-hud-v1.3.zip` | recommended, Android Auto with Google Maps tested in an E60 |
 | **2026.12.16** | `carplay-hud-v1.1.zip` | Apple Maps tested on the road in an E60 |
 
 If they do not match, CarPlay says [Unsupported Install](#carplay-says-unsupported-install). Neither file is made for

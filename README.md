@@ -9,7 +9,7 @@ Pfeil, Straßenname und Entfernung. Gebaut als Erweiterung des CarPlay-Plugins a
 
 | Version | CarPlay auf dem CIC | Android Auto auf dem CIC | Stand |
 |---|---|---|---|
-| **[v1.3](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.3)** | 2026.12.19-pr2 | AAPlugin 1.1.3, wenn gewünscht | **empfohlen**, Android Auto im E60 getestet |
+| **[v1.3](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.3)** | 2026.12.19-pr2 | AAPlugin 1.1.3, wenn gewünscht | **empfohlen**, Android Auto mit Google Maps im E60 getestet |
 | **[v1.1](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.1)** | 2026.12.16 | – | Apple Maps im E60 auf der Straße getestet |
 | [v1.2](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.2) | 2026.12.19-pr2 | AAPlugin 1.1.3 | durch v1.3 ersetzt |
 
@@ -54,8 +54,8 @@ Die Reihenfolge ist fest: BMW-Navi vor CarPlay vor Android Auto.
 | Firmware | HmiMain `B1107-501-1121A` |
 | Android Auto | Pfeile im E60 mit v1.3 und im E70 mit v1.2 |
 | Apple Maps | mit v1.1 auf der Straße: Pfeil, Straße, Entfernung, zweizeilige Straßennamen, Ausfahrtnummer im Kreisverkehr, Ausblenden am Ende der Route |
-| Noch nicht einzeln im Auto geprüft | Balken, andere Sprachen als Deutsch, `street.on`, F-Modelle |
-| Karten-Apps | Apple Maps und Yandex Navigator bestätigt. Google Maps und Waze sind vorgesehen |
+| Noch nicht einzeln im Auto geprüft | Balken mit Apple Maps, andere Sprachen als Deutsch, `street.on`, F-Modelle |
+| Karten-Apps | Apple Maps, Google Maps (mit Balken) und Yandex Navigator bestätigt. Waze ist vorgesehen |
 
 Das ist ein Hobbyprojekt ohne Garantie. Es verändert die Software der Headunit. Benutzung auf eigene Gefahr. Verlass
 dich beim Fahren auf die Straße und die Schilder, nicht auf den Pfeil.
@@ -167,7 +167,7 @@ The second one is a preview of the arrows, drawn on a PC.
 
 | Version | CarPlay on the CIC | Android Auto on the CIC | Status |
 |---|---|---|---|
-| **[v1.3](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.3)** | 2026.12.19-pr2 | AAPlugin 1.1.3, if wanted | **recommended**, Android Auto tested in an E60 |
+| **[v1.3](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.3)** | 2026.12.19-pr2 | AAPlugin 1.1.3, if wanted | **recommended**, Android Auto with Google Maps tested in an E60 |
 | **[v1.1](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.1)** | 2026.12.16 | – | Apple Maps tested on the road in an E60 |
 | [v1.2](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.2) | 2026.12.19-pr2 | AAPlugin 1.1.3 | replaced by v1.3 |
 
@@ -206,8 +206,8 @@ The order is fixed: BMW's navigation, then CarPlay, then Android Auto.
 | Firmware | HmiMain `B1107-501-1121A` |
 | Android Auto | arrows in the E60 with v1.3 and in the E70 with v1.2 |
 | Apple Maps | on the road with v1.1: arrow, street, distance, two-line street names, roundabout exit number, clearing at the end of the route |
-| Not yet checked one by one in a car | the bar, languages other than German, `street.on`, F models |
-| Maps apps | Apple Maps and Yandex Navigator confirmed. Google Maps and Waze are supported by design |
+| Not yet checked one by one in a car | the bar with Apple Maps, languages other than German, `street.on`, F models |
+| Maps apps | Apple Maps, Google Maps (with the bar) and Yandex Navigator confirmed. Waze is supported by design |
 
 This is a hobby project without any warranty. It changes the software of the head unit. Use it at your own risk. While
 driving, trust the road and the signs, not the arrow.
