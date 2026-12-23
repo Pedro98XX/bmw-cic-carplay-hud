@@ -24,7 +24,7 @@ Pfeil, Straßenname und Entfernung. Gebaut als Erweiterung des CarPlay-Plugins a
 > [!NOTE]
 > **Nur Android Auto, ganz ohne CarPlay, funktioniert auch.** Am 23.12.2026 hat das ein Tester in seinem E61 (2008,
 > nachgerüstetes CIC mit freigeschalteter Navigation) bestätigt: Menü, Pfeil, Straßenname und Balken laufen. Am selben Abend kam die
-> Rückmeldung aus einem F13 von 2012, dass es auch dort läuft. Das ist das erste F-Modell mit unserem HUD. Gebraucht wird
+> Rückmeldung aus einem F13 von 2012, dass es auch dort läuft. Gebraucht wird
 > dafür nur AAPlugin 1.1.3. Das ist **v1.4**, siehe [Einbau ohne CarPlay](docs/EINBAU.md#6-nur-android-auto-ohne-carplay-v14).
 
 ![Test im Auto](docs/hud-carplay-test.jpg)
@@ -69,12 +69,12 @@ Die Reihenfolge ist fest: BMW-Navi vor CarPlay vor Android Auto.
 
 | | |
 |---|---|
-| Getestete Autos | E60 535d LCI (v1.1 und v1.3), laut Rückmeldung ein E70 (v1.2), ein E61 von 2008 und ein F13 von 2012 (v1.4, nur Android Auto) |
+| Getestete Autos | E60 535d LCI (v1.1 und v1.3), laut Rückmeldung ein E70 (v1.2), ein [F02 760Li von 2010](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues/4) (v1.3, CarPlay mit iPhone), ein E61 von 2008 und ein F13 von 2012 (v1.4, nur Android Auto) |
 | Firmware | HmiMain `B1107-501-1121A`, im F13 `B1107-501-1123S` |
 | Android Auto | Pfeile im E60 mit v1.3 und im E70 mit v1.2 |
 | Android Auto ohne CarPlay | v1.4 im E61: Menü, Pfeil, Straßenname (auch kyrillisch) und Balken. Im F13 läuft es laut Rückmeldung, Einzelheiten folgen |
 | Apple Maps | mit v1.1 auf der Straße: Pfeil, Straße, Entfernung, zweizeilige Straßennamen, Ausfahrtnummer im Kreisverkehr, Ausblenden am Ende der Route |
-| Noch nicht einzeln im Auto geprüft | Andere Sprachen als Deutsch und Englisch, `street.on`, CarPlay im F-Modell |
+| Noch nicht einzeln im Auto geprüft | Andere Sprachen als Deutsch und Englisch, `street.on` |
 | Karten-Apps | Apple Maps und Google Maps bestätigt, beide mit Balken. Yandex Navigator laut Rückmeldung (v1.2). Waze ist vorgesehen |
 
 Das ist ein Hobbyprojekt ohne Garantie. Es verändert die Software der Headunit. Benutzung auf eigene Gefahr. Verlass
@@ -207,7 +207,7 @@ The second one is a preview of the arrows, drawn on a PC.
 > [!NOTE]
 > **Android Auto only, without any CarPlay, works too.** On 23 December 2026 a tester confirmed it in his E61 (2008, retrofitted
 > CIC with activated navigation): the menu, the arrow, the street name and the bar all work. The same evening an F13 from 2012
-> was reported to work, too. That is the first F model with our head-up display. It only needs AAPlugin 1.1.3.
+> was reported to work, too. It only needs AAPlugin 1.1.3.
 > This is **v1.4**, see [Installation without CarPlay](docs/INSTALL.md#6-android-auto-only-without-carplay-v14).
 
 ### New in v1.4 (Android Auto only, without CarPlay)
@@ -246,12 +246,12 @@ The order is fixed: BMW's navigation, then CarPlay, then Android Auto.
 
 | | |
 |---|---|
-| Tested cars | E60 535d LCI (v1.1 and v1.3), and according to reports an E70 (v1.2), an E61 from 2008 and an F13 from 2012 (v1.4, Android Auto only) |
+| Tested cars | E60 535d LCI (v1.1 and v1.3), and according to reports an E70 (v1.2), an [F02 760Li from 2010](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues/4) (v1.3, CarPlay with an iPhone), an E61 from 2008 and an F13 from 2012 (v1.4, Android Auto only) |
 | Firmware | HmiMain `B1107-501-1121A`, in the F13 `B1107-501-1123S` |
 | Android Auto | arrows in the E60 with v1.3 and in the E70 with v1.2 |
 | Android Auto without CarPlay | v1.4 in the E61: menu, arrow, street name (Cyrillic, too) and bar. In the F13 it works according to a report, details to follow |
 | Apple Maps | on the road with v1.1: arrow, street, distance, two-line street names, roundabout exit number, clearing at the end of the route |
-| Not yet checked one by one in a car | Languages other than German and English, `street.on`, CarPlay in an F model |
+| Not yet checked one by one in a car | Languages other than German and English, `street.on` |
 | Maps apps | Apple Maps and Google Maps confirmed, both with the bar. Yandex Navigator according to a report (v1.2). Waze is supported by design |
 
 This is a hobby project without any warranty. It changes the software of the head unit. Use it at your own risk. While

@@ -23,7 +23,7 @@ other versions such as 2026.12.19-pr1.
 |---|---|
 | `B1107-501-1121A` | tested in an E60 with the factory HUD, and in an E70 with v1.2 according to a report |
 | `B1107-501-1123B` | the check should pass, **not** tested with a head-up display |
-| `B1107-501-1123S` | from v1.2 on, for example F10, F13, F30 with CIC. v1.4 works in an F13 according to a report, **not** tested with CarPlay yet |
+| `B1107-501-1123S` | from v1.2 on, for example F10, F13, F30 with CIC. According to reports v1.4 works in an F13, and v1.3 with CarPlay in an [F02](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues/4) whose version is not known |
 | any other | stays off. The version would have to be added first |
 
 A CIC of the "Asn" variant (for example from the Middle East) has a different navigation program. The head-up display stays off there even

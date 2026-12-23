@@ -23,7 +23,7 @@ Passt beides nicht zusammen, meldet CarPlay [Installation passt nicht](#carplay-
 |---|---|
 | `B1107-501-1121A` | im E60 mit Werks-HUD getestet, im E70 laut Rückmeldung mit v1.2 |
 | `B1107-501-1123B` | Prüfung sollte bestehen, mit Head-up-Display **nicht** getestet |
-| `B1107-501-1123S` | ab v1.2, zum Beispiel F10, F13, F30 mit CIC. Mit v1.4 läuft es laut Rückmeldung in einem F13, mit CarPlay noch **nicht** getestet |
+| `B1107-501-1123S` | ab v1.2, zum Beispiel F10, F13, F30 mit CIC. Laut Rückmeldung läuft v1.4 in einem F13. Mit CarPlay läuft v1.3 in einem [F02](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues/4), dessen Version ist nicht bekannt |
 | andere | bleibt aus. Dafür müsste die Version erst ergänzt werden |
 
 CICs der Variante „Asn“ (zum Beispiel aus dem Nahen Osten) haben ein anderes Navi-Programm. Dort bleibt das HUD aus, auch wenn die
