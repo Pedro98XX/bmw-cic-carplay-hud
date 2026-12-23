@@ -54,8 +54,8 @@ Die Reihenfolge ist fest: BMW-Navi vor CarPlay vor Android Auto.
 | Firmware | HmiMain `B1107-501-1121A` |
 | Android Auto | Pfeile im E60 mit v1.3 und im E70 mit v1.2 |
 | Apple Maps | mit v1.1 auf der Straße: Pfeil, Straße, Entfernung, zweizeilige Straßennamen, Ausfahrtnummer im Kreisverkehr, Ausblenden am Ende der Route |
-| Noch nicht einzeln im Auto geprüft | Balken mit Apple Maps, andere Sprachen als Deutsch, `street.on`, F-Modelle |
-| Karten-Apps | Apple Maps, Google Maps (mit Balken) und Yandex Navigator bestätigt. Waze ist vorgesehen |
+| Noch nicht einzeln im Auto geprüft | Andere Sprachen als Deutsch, `street.on`, F-Modelle |
+| Karten-Apps | Apple Maps und Google Maps bestätigt, beide mit Balken. Yandex Navigator laut Rückmeldung (v1.2). Waze ist vorgesehen |
 
 Das ist ein Hobbyprojekt ohne Garantie. Es verändert die Software der Headunit. Benutzung auf eigene Gefahr. Verlass
 dich beim Fahren auf die Straße und die Schilder, nicht auf den Pfeil.
@@ -206,8 +206,8 @@ The order is fixed: BMW's navigation, then CarPlay, then Android Auto.
 | Firmware | HmiMain `B1107-501-1121A` |
 | Android Auto | arrows in the E60 with v1.3 and in the E70 with v1.2 |
 | Apple Maps | on the road with v1.1: arrow, street, distance, two-line street names, roundabout exit number, clearing at the end of the route |
-| Not yet checked one by one in a car | the bar with Apple Maps, languages other than German, `street.on`, F models |
-| Maps apps | Apple Maps, Google Maps (with the bar) and Yandex Navigator confirmed. Waze is supported by design |
+| Not yet checked one by one in a car | Languages other than German, `street.on`, F models |
+| Maps apps | Apple Maps and Google Maps confirmed, both with the bar. Yandex Navigator according to a report (v1.2). Waze is supported by design |
 
 This is a hobby project without any warranty. It changes the software of the head unit. Use it at your own risk. While
 driving, trust the road and the signs, not the arrow.
