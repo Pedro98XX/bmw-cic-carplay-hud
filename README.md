@@ -2,15 +2,16 @@
 
 **[English version](#english)**
 
-Zeigt die Abbiegehinweise aus **Apple Maps** im werkseitigen Head-up-Display des BMW E60: Pfeil, Straßenname und
-Entfernung. Gebaut als Erweiterung des CarPlay-Plugins aus
-[wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi). Ab v1.2 auch die Navigation aus **Android Auto**, zusammen
-mit [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto).
+Zeigt die Abbiegehinweise aus **Apple Maps** und **Android Auto** (Google Maps, Waze) im werkseitigen Head-up-Display:
+Pfeil, Straßenname und Entfernung. Gebaut als Erweiterung des CarPlay-Plugins aus
+[wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), für Android Auto zusammen mit
+[josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto).
 
 | Version | CarPlay auf dem CIC | Android Auto auf dem CIC | Stand |
 |---|---|---|---|
-| **[v1.1](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.1)** | 2026.12.16 | – | **empfohlen**, im E60 auf der Straße getestet |
-| **[v1.2](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.2)** (Vorabversion) | 2026.12.19-pr2 | AAPlugin 1.1.3, wenn gewünscht | nur am PC geprüft, **noch in keinem Auto** |
+| **[v1.3](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.3)** | 2026.12.19-pr2 | AAPlugin 1.1.3, wenn gewünscht | **empfohlen**, Android Auto im E60 getestet |
+| **[v1.1](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.1)** | 2026.12.16 | – | Apple Maps im E60 auf der Straße getestet |
+| [v1.2](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.2) | 2026.12.19-pr2 | AAPlugin 1.1.3 | durch v1.3 ersetzt |
 
 > [!IMPORTANT]
 > **CarPlay muss vorher schon installiert sein und laufen.** Dieses Projekt rüstet kein CarPlay nach, es bringt nur die
@@ -23,10 +24,20 @@ mit [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-andro
 
 ![Vorschau der Pfeile](docs/arrows.png)
 
-## Neu in v1.2 (Vorabversion)
+## Neu in v1.3
+
+- **Android Auto läuft im echten Auto:** die Pfeile sind im E60 bestätigt. Aus einem E70 kam
+  [die Rückmeldung](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues/1), dass v1.2 dort mit Yandex Navigator läuft
+- **Sprache:** Die CarPlay-Seiten und die Ausfahrt im HUD richten sich nach der Sprache, die im CIC eingestellt ist
+- **Balken neben dem Pfeil:** Er zählt den letzten Kilometer bis zur Abbiegung herunter. Den Befehl dafür hat FullBashes gefunden.
+  Mit `arrows-bar.off` geht er aus
+- **Kurz nach dem Start:** Sind die Felder des BMW-Navis noch nicht da, wird bis zu 7 Minuten lang weiter danach gesucht. Bisher blieb das
+  HUD dann bis zum nächsten Verbinden dunkel
+
+## Neu in v1.2
 
 - **Android Auto im HUD:** Pfeil, Straße, Entfernung und Ausfahrtnummer, zum Beispiel aus Google Maps oder Waze. Dafür gibt es
-  eine zweite Datei für den Android-Auto-Stick, siehe [Einbau](docs/EINBAU.md#3-android-auto-im-hud-nur-v12)
+  eine zweite Datei für den Android-Auto-Stick, siehe [Einbau](docs/EINBAU.md#3-android-auto-im-hud-ab-v12)
 - **Neuere CarPlay-Version:** passt zu CarPlay 2026.12.19-pr2
 - **Mehr Autos:** die Firmware `B1107-501-1123S` (zum Beispiel F10, F13, F30 mit CIC) ist dazugekommen. Adressen von
   [@isaacrivas10](https://github.com/isaacrivas10) aus seinem F13
@@ -37,15 +48,14 @@ Die Reihenfolge ist fest: BMW-Navi vor CarPlay vor Android Auto.
 
 ## Stand
 
-Diese Tabelle gilt für v1.1. v1.2 lief bisher nur in Simulationen am PC.
-
 | | |
 |---|---|
-| Getestetes Auto | E60 535d LCI mit CIC HIGH und Werks-HUD (**ein** Auto) |
+| Getestete Autos | E60 535d LCI (v1.1 und v1.3), laut Rückmeldung ein E70 (v1.2). Beide mit CIC HIGH und Werks-HUD |
 | Firmware | HmiMain `B1107-501-1121A` |
-| Auf der Straße geprüft | Pfeil, Straße, Entfernung, zweizeilige Straßennamen, Ausfahrtnummer im Kreisverkehr, Ausblenden am Ende der Route (v1.1) |
-| Noch nicht im Auto geprüft | Abschalten nach 10 s ohne Daten |
-| Karten-App | nur Apple Maps getestet |
+| Android Auto | Pfeile im E60 mit v1.3 und im E70 mit v1.2 |
+| Apple Maps | mit v1.1 auf der Straße: Pfeil, Straße, Entfernung, zweizeilige Straßennamen, Ausfahrtnummer im Kreisverkehr, Ausblenden am Ende der Route |
+| Noch nicht einzeln im Auto geprüft | Balken, andere Sprachen als Deutsch, `street.on`, F-Modelle |
+| Karten-Apps | Apple Maps und Yandex Navigator bestätigt. Google Maps und Waze sind vorgesehen |
 
 Das ist ein Hobbyprojekt ohne Garantie. Es verändert die Software der Headunit. Benutzung auf eigene Gefahr. Verlass
 dich beim Fahren auf die Straße und die Schilder, nicht auf den Pfeil.
@@ -72,8 +82,8 @@ Pfeilbilder und der Weg durch HmiMain. Neu in diesem Projekt ist:
   auf langen Strecken lange schweigt, oder 5 Sekunden nach dem Abstecken
 - Vor dem Einschalten werden 12 Funktionen der Firmware per Prüfsumme verglichen. Passt etwas nicht, bleibt das HUD aus
 
-**Grenzen:** Das Wort „Ausfahrt“ ist fest auf Deutsch. In v1.1 zeigt Android Auto nichts im HUD. Der Entfernungsbalken
-wird nicht benutzt.
+**Grenzen:** In v1.1 zeigt Android Auto nichts im HUD. In v1.1 und v1.2 ist das Wort „Ausfahrt“ fest auf Deutsch, und den Balken gibt es
+erst ab v1.3.
 
 ## Das wird gebraucht
 
@@ -88,19 +98,19 @@ wird nicht benutzt.
 
 ## Einbauen
 
-Am einfachsten geht es mit der fertigen Datei: `carplay-hud-v1.1.zip` für CarPlay 2026.12.16 oder `carplay-hud-v1.2.zip` für
-CarPlay 2026.12.19-pr2. Sie wird auf den vorhandenen CarPlay-Stick kopiert. Schritt für Schritt, mit Versionsprüfung und Rückweg: **[docs/EINBAU.md](docs/EINBAU.md)**
+Am einfachsten geht es mit der fertigen Datei: `carplay-hud-v1.3.zip` für CarPlay 2026.12.19-pr2 oder `carplay-hud-v1.1.zip` für
+CarPlay 2026.12.16. Sie wird auf den vorhandenen CarPlay-Stick kopiert. Schritt für Schritt, mit Versionsprüfung und Rückweg: **[docs/EINBAU.md](docs/EINBAU.md)**
 
 ## Selbst bauen
 
-v1.2:
+v1.3:
 
 ```sh
 git clone --recurse-submodules https://github.com/wdijahah/bmw-cic-mmi
 cd bmw-cic-mmi
 git checkout 2026.12.19-pr2
 git submodule update --init --recursive
-git apply /pfad/zu/patches/v1.2/*.patch
+git apply /pfad/zu/patches/v1.2/*.patch /pfad/zu/patches/v1.3/*.patch
 python3 cpl/tools/build.py
 ```
 
@@ -134,39 +144,52 @@ Wie das HUD angesprochen wird, steht in [docs/PROTOKOLL.md](docs/PROTOKOLL.md).
 - [josemalm32](https://github.com/josemalm32/bmw-cic-androidauto) und Mitwirkende für Android Auto auf dem CIC
 - [seriyodessit](https://github.com/seriyodessit/bmw-cic-androidauto), der Android Auto im HUD seines E61 (Firmware `0947B`) auf die
   Straße gebracht hat. Von ihm wissen wir, was Google Maps und Waze wirklich senden
+- [FullBashes](https://github.com/FullBashes/bmw-cic-mmi) für den Befehl des Balkens
+- [@virus20042006](https://github.com/virus20042006) für die erste Rückmeldung aus einem E70
 - **Claude**, die KI von [Anthropic](https://www.anthropic.com), für die Hilfe bei Analyse, Code und Anleitung. Getestet hat
   alles ein Mensch im echten Auto
 
 ## Lizenz
 
 GPL-3.0, siehe [LICENSE](LICENSE) und [NOTICE](NOTICE). Ausnahme: Der Ordner [androidauto/](androidauto/) und die Datei
-`androidauto-hud-v1.2.zip` stehen wie AAPlugin unter der PolyForm Noncommercial License 1.0.0, also nur nichtkommerziell. Kein Produkt von BMW oder Apple und nicht mit ihnen verbunden.
+`androidauto-hud-v1.3.zip` stehen wie AAPlugin unter der PolyForm Noncommercial License 1.0.0, also nur nichtkommerziell. Kein Produkt von BMW oder Apple und nicht mit ihnen verbunden.
 BMW, Apple, CarPlay, Apple Maps, Android Auto, Google Maps und Waze sind Marken ihrer Inhaber. BMW-Firmware ist nicht enthalten.
 
 ---
 
 ## English
 
-Shows **Apple Maps** turn-by-turn guidance in the factory head-up display of the BMW E60: arrow, street name and distance.
-Built as an extension of the CarPlay plugin from
-[wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi). From v1.2 on also the navigation of **Android Auto**, together with
+Shows the turn-by-turn guidance of **Apple Maps** and **Android Auto** (Google Maps, Waze) in the factory head-up display: arrow,
+street name and distance. Built as an extension of the CarPlay plugin from
+[wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), for Android Auto together with
 [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto). The first picture at the top is a test image in the car.
 The second one is a preview of the arrows, drawn on a PC.
 
 | Version | CarPlay on the CIC | Android Auto on the CIC | Status |
 |---|---|---|---|
-| **[v1.1](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.1)** | 2026.12.16 | – | **recommended**, tested on the road in an E60 |
-| **[v1.2](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.2)** (pre-release) | 2026.12.19-pr2 | AAPlugin 1.1.3, if wanted | only checked on a PC, **not in any car yet** |
+| **[v1.3](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.3)** | 2026.12.19-pr2 | AAPlugin 1.1.3, if wanted | **recommended**, Android Auto tested in an E60 |
+| **[v1.1](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.1)** | 2026.12.16 | – | Apple Maps tested on the road in an E60 |
+| [v1.2](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.2) | 2026.12.19-pr2 | AAPlugin 1.1.3 | replaced by v1.3 |
 
 > [!IMPORTANT]
 > **CarPlay must already be installed and working.** This project does not add CarPlay to the car, it only brings
 > CarPlay's navigation to the head-up display. First install [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi)
 > and make sure CarPlay runs on your CIC. Only then add this project.
 
-### New in v1.2 (pre-release)
+### New in v1.3
+
+- **Android Auto works in a real car:** the arrows are confirmed in the E60. A
+  [report from an E70](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues/1) says that v1.2 works there with Yandex Navigator
+- **Language:** the CarPlay pages and the exit in the head-up display follow the language set on the CIC
+- **A bar next to the arrow:** it counts down the last kilometre to the turn. FullBashes found the command for it.
+  `arrows-bar.off` switches it off
+- **Shortly after the start:** if the areas of BMW's navigation are not there yet, they are looked for again for up to 7 minutes. Until now the
+  head-up display stayed dark until the next connection
+
+### New in v1.2
 
 - **Android Auto in the head-up display:** arrow, street, distance and exit number, for example from Google Maps or Waze. It
-  needs a second file for the Android Auto stick, see [Installation](docs/INSTALL.md#3-android-auto-in-the-head-up-display-v12-only)
+  needs a second file for the Android Auto stick, see [Installation](docs/INSTALL.md#3-android-auto-in-the-head-up-display-from-v12-on)
 - **Newer CarPlay version:** made for CarPlay 2026.12.19-pr2
 - **More cars:** firmware `B1107-501-1123S` (for example F10, F13, F30 with CIC) was added, with addresses from
   [@isaacrivas10](https://github.com/isaacrivas10)'s F13
@@ -177,15 +200,14 @@ The order is fixed: BMW's navigation, then CarPlay, then Android Auto.
 
 ### Status
 
-This table is about v1.1. So far v1.2 has only run in simulations on a PC.
-
 | | |
 |---|---|
-| Tested car | E60 535d LCI with CIC HIGH and factory HUD (**one** car) |
+| Tested cars | E60 535d LCI (v1.1 and v1.3), and an E70 according to a report (v1.2). Both with CIC HIGH and factory HUD |
 | Firmware | HmiMain `B1107-501-1121A` |
-| Checked on the road | arrow, street, distance, two-line street names, roundabout exit number, clearing at the end of the route (v1.1) |
-| Not yet checked in the car | switch-off after 10 s without data |
-| Maps app | only Apple Maps tested |
+| Android Auto | arrows in the E60 with v1.3 and in the E70 with v1.2 |
+| Apple Maps | on the road with v1.1: arrow, street, distance, two-line street names, roundabout exit number, clearing at the end of the route |
+| Not yet checked one by one in a car | the bar, languages other than German, `street.on`, F models |
+| Maps apps | Apple Maps and Yandex Navigator confirmed. Google Maps and Waze are supported by design |
 
 This is a hobby project without any warranty. It changes the software of the head unit. Use it at your own risk. While
 driving, trust the road and the signs, not the arrow.
@@ -212,8 +234,8 @@ way through HmiMain are his work. New in this project:
   silent for long on a long road, or 5 seconds after unplugging
 - Before anything is switched on, 12 firmware functions are compared by checksum. If one differs, the HUD stays off
 
-**Limits:** The word "Ausfahrt" (exit) is fixed German text. In v1.1 Android Auto shows nothing in the HUD. The distance bar
-is not used.
+**Limits:** In v1.1 Android Auto shows nothing in the HUD. In v1.1 and v1.2 the word "Ausfahrt" (exit) is fixed German text, and the bar
+exists only from v1.3 on.
 
 ### How it works
 
@@ -235,19 +257,19 @@ The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ### Install
 
-The easiest way is the ready-made file: `carplay-hud-v1.1.zip` for CarPlay 2026.12.16 or `carplay-hud-v1.2.zip` for CarPlay
-2026.12.19-pr2. It is copied to your existing CarPlay stick. Step by step, including the version check and the way back: **[docs/INSTALL.md](docs/INSTALL.md)**
+The easiest way is the ready-made file: `carplay-hud-v1.3.zip` for CarPlay 2026.12.19-pr2 or `carplay-hud-v1.1.zip` for CarPlay
+2026.12.16. It is copied to your existing CarPlay stick. Step by step, including the version check and the way back: **[docs/INSTALL.md](docs/INSTALL.md)**
 
 ### Build it yourself
 
-v1.2:
+v1.3:
 
 ```sh
 git clone --recurse-submodules https://github.com/wdijahah/bmw-cic-mmi
 cd bmw-cic-mmi
 git checkout 2026.12.19-pr2
 git submodule update --init --recursive
-git apply /path/to/patches/v1.2/*.patch
+git apply /path/to/patches/v1.2/*.patch /path/to/patches/v1.3/*.patch
 python3 cpl/tools/build.py
 ```
 
@@ -279,11 +301,13 @@ Reports are welcome. Please include the HmiMain version, the car, its model year
 - [josemalm32](https://github.com/josemalm32/bmw-cic-androidauto) and contributors for Android Auto on the CIC
 - [seriyodessit](https://github.com/seriyodessit/bmw-cic-androidauto), who took Android Auto in the HUD of his E61 (firmware `0947B`) on
   the road. From him we know what Google Maps and Waze really send
+- [FullBashes](https://github.com/FullBashes/bmw-cic-mmi) for the bar's command
+- [@virus20042006](https://github.com/virus20042006) for the first report from an E70
 - **Claude**, the AI made by [Anthropic](https://www.anthropic.com), for help with the analysis, the code and the guides. All
   testing in the car was done by a human
 
 ### Licence
 
 GPL-3.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Exception: the folder [androidauto/](androidauto/) and the file
-`androidauto-hud-v1.2.zip` are under the PolyForm Noncommercial License 1.0.0, like AAPlugin, so noncommercial use only. Not a product of BMW or Apple and not affiliated with them. BMW, Apple,
+`androidauto-hud-v1.3.zip` are under the PolyForm Noncommercial License 1.0.0, like AAPlugin, so noncommercial use only. Not a product of BMW or Apple and not affiliated with them. BMW, Apple,
 CarPlay, Apple Maps, Android Auto, Google Maps and Waze are trademarks of their owners. No BMW firmware is included.

@@ -11,7 +11,9 @@ patches/v1.1/0001-cluster-arrows-m-zeb-PR36.patch is the unchanged commit 6dcd3c
 The addresses for B1107-501-1123S come from isaacrivas10, and so does the drawing of the gauge, which
 he allowed to be used here under GPL-3.0 (23 December 2026).
 
-The folder androidauto/ and the file androidauto-hud-v1.2.zip are NOT under GPL-3.0: they change
+The command of the countdown bar was found by FullBashes (https://github.com/FullBashes/bmw-cic-mmi).
+
+The folder androidauto/ and the files androidauto-hud-v1.*.zip are NOT under GPL-3.0: they change
 AAPlugin by josemalm32 and are under the PolyForm Noncommercial License 1.0.0, see androidauto/NOTICE.md.
 They are a separate library; the two parts only share a small memory area with the guidance.
 

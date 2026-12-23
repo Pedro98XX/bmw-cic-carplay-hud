@@ -1,0 +1,238 @@
+From 5757cc119ef0b07eebaa3e46e8eabd738d87a036 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 12:57:42 +0100
+Subject: [PATCH 10/10] CarPlay page and head-up display: every text in the
+ CIC's language (page names, the way out's number, the dial)
+
+---
+ cpl/src/cic/cpl_i18n.h      | 24 +++++++++---------
+ cpl/src/plugin/CPPlugin.cpp |  9 +++++++
+ cpl/src/plugin/CPPlugin.xml | 49 +++++++++++++++++++++----------------
+ cpl/src/plugin/cpl_hmi.cpp  |  5 ++--
+ cpl/src/plugin/hud_arrow.h  | 12 ++++++---
+ 5 files changed, 62 insertions(+), 37 deletions(-)
+
+diff --git a/cpl/src/cic/cpl_i18n.h b/cpl/src/cic/cpl_i18n.h
+index 339e827..c31dbb5 100644
+--- a/cpl/src/cic/cpl_i18n.h
++++ b/cpl/src/cic/cpl_i18n.h
+@@ -34,19 +34,21 @@ static int cpl_lang_from_cic(int cic) {
+     return cic >= 0 && cic < (int)sizeof kByCic ? kByCic[cic] : CPL_LANG_EN;
+ }
+ 
+-/* Group 1, in CPPlugin.so (NOR flash, so no pointers: one string) and in libcicplay.so: the three button labels
+- * and the status line while there is nothing to say. A line per language (en first, then de fr it es nl pt pl),
++/* Group 1, in CPPlugin.so (NOR flash, so no pointers: one string) and in libcicplay.so: the button labels, the
++ * status line while there is nothing to say, and the names of the pages (titles, and the buttons that open them). A line per language (en first, then de fr it es nl pt pl),
+  * CPL_WORDS words on each, in CPL_W_* order, separated by '|'. */
+-enum { CPL_W_BTN_CONNECT, CPL_W_BTN_DISCONNECT, CPL_W_BTN_SETTINGS, CPL_W_IDLE, CPL_WORDS };
++enum { CPL_W_BTN_CONNECT, CPL_W_BTN_DISCONNECT, CPL_W_BTN_SETTINGS, CPL_W_IDLE,
++       CPL_W_PHONES, CPL_W_PHONE_ADD, CPL_W_PHONE_DEL, CPL_W_PAIRING, CPL_W_DARK, CPL_WORDS };
+ static const char kCplWords[] =
+-    CPL_MSG_BTN_CONNECT "|" CPL_MSG_BTN_DISCONNECT "|" CPL_MSG_BTN_SETTINGS "|" CPL_MSG_IDLE "\n"   /* en */
+-    "Verbinden|Trennen|Einstellungen|Wartet\n"   /* de */
+-    "Connexion|Déconnexion|Réglages|En attente\n"   /* fr */
+-    "Collega|Scollega|Impostazioni|In attesa\n"   /* it */
+-    "Conectar|Desconectar|Ajustes|En espera\n"   /* es */
+-    "Verbinden|Loskoppelen|Instellingen|Wacht\n"   /* nl */
+-    "Ligar|Desligar|Definições|Em espera\n"   /* pt */
+-    "Połącz|Rozłącz|Ustawienia|Oczekiwanie\n";  /* pl */
++    CPL_MSG_BTN_CONNECT "|" CPL_MSG_BTN_DISCONNECT "|" CPL_MSG_BTN_SETTINGS "|" CPL_MSG_IDLE
++    "|Phones|Add a phone|Remove phone|Bluetooth pairing|Dark mode\n"   /* en */
++    "Verbinden|Trennen|Einstellungen|Wartet|Telefone|Telefon hinzufügen|Telefon entfernen|Bluetooth-Kopplung|Dunkelmodus\n"   /* de */
++    "Connexion|Déconnexion|Réglages|En attente|Téléphones|Ajouter un téléphone|Supprimer le téléphone|Jumelage Bluetooth|Mode sombre\n"   /* fr */
++    "Collega|Scollega|Impostazioni|In attesa|Telefoni|Aggiungi telefono|Rimuovi telefono|Abbinamento Bluetooth|Modalità scura\n"   /* it */
++    "Conectar|Desconectar|Ajustes|En espera|Teléfonos|Añadir teléfono|Eliminar teléfono|Emparejamiento Bluetooth|Modo oscuro\n"   /* es */
++    "Verbinden|Loskoppelen|Instellingen|Wacht|Telefoons|Telefoon toevoegen|Telefoon verwijderen|Bluetooth-koppeling|Donkere modus\n"   /* nl */
++    "Ligar|Desligar|Definições|Em espera|Telemóveis|Adicionar telemóvel|Remover telemóvel|Emparelhamento Bluetooth|Modo escuro\n"   /* pt */
++    "Połącz|Rozłącz|Ustawienia|Oczekiwanie|Telefony|Dodaj telefon|Usuń telefon|Parowanie Bluetooth|Tryb ciemny\n";  /* pl */
+ 
+ /* Appends word (CPL_W_*) in lang to out (at most cap - 1 bytes in all); returns the new length. */
+ static unsigned cpl_word_put(char *out, unsigned len, unsigned cap, int word, int lang) {
+diff --git a/cpl/src/plugin/CPPlugin.cpp b/cpl/src/plugin/CPPlugin.cpp
+index cf871aa..ca09712 100644
+--- a/cpl/src/plugin/CPPlugin.cpp
++++ b/cpl/src/plugin/CPPlugin.cpp
+@@ -134,6 +134,7 @@ enum {
+     MODEL_STATUS = 382,
+     MODEL_GAP = 386,         /* the blank line between the buttons and the status */
+     MODEL_BTN_FIRST = 440,   /* 440..442: button labels, in CPL_W_BTN_* order */
++    MODEL_NAME_FIRST = 443, MODEL_NAMES = 7,   /* 443..449: the pages' names, on their buttons and as their titles (sh_buttons) */
+     ACTION_SET_FIRST = 520, ACTION_SET_ROWS = 3,   /* 520..522: Settings and its rows (cicplay_hmi_settings 0..2) */
+     ACTION_SET_DARK = 525, ACTION_SET_COUNT = 4,   /* Settings' Dark mode row: cicplay_hmi_settings 3 */
+     PAGE_MAIN = 20, PAGE_MAIN_FIRST = 21,
+@@ -350,6 +351,14 @@ static void sh_buttons(void* a) {
+         b[cpl_word_put(b, 0, sizeof b, CPL_W_BTN_CONNECT + i, sh_lang)] = 0;
+         sh_ui(a, MODEL_BTN_FIRST + i, b);
+     }
++    /* Button and title of "Phones" and of "Add a phone", then the titles of "Remove phone", pairing and "Dark mode". */
++    static const unsigned char kName[MODEL_NAMES] = {CPL_W_PHONES, CPL_W_PHONES, CPL_W_PHONE_ADD, CPL_W_PHONE_ADD,
++                                                     CPL_W_PHONE_DEL, CPL_W_PAIRING, CPL_W_DARK};
++    for (int i = 0; i < MODEL_NAMES; ++i) {
++        char b[64];
++        b[cpl_word_put(b, 0, sizeof b, kName[i], sh_lang)] = 0;
++        sh_ui(a, MODEL_NAME_FIRST + i, b);
++    }
+     sh_ui(a, MODEL_GAP, " ");
+ }
+ static void sh_trigger_event(void* a, unsigned e) {
+diff --git a/cpl/src/plugin/CPPlugin.xml b/cpl/src/plugin/CPPlugin.xml
+index 3bcc3b6..6ef93f6 100644
+--- a/cpl/src/plugin/CPPlugin.xml
++++ b/cpl/src/plugin/CPPlugin.xml
+@@ -46,6 +46,13 @@
+       <raDataModel id="440" />
+       <raDataModel id="441" />
+       <raDataModel id="442" />
++      <raDataModel id="443" />
++      <raDataModel id="444" />
++      <raDataModel id="445" />
++      <raDataModel id="446" />
++      <raDataModel id="447" />
++      <raDataModel id="448" />
++      <raDataModel id="449" />
+       <raListModel id="621" />
+       <raDataModel id="628" />
+       <raBoolModel id="629" value="FALSE" />
+@@ -78,62 +85,62 @@
+     <hmiStates>
+       <hmiState id="20" text="Apple CarPlay">
+         <components>
+-          <button id="21" action="381" text="Verbinden" model="440" />
+-          <button id="22" action="387" text="Trennen" model="441" />
+-          <button id="25" action="610" text="Telefone" />
+-          <button id="28" action="520" text="Einstellungen" model="442" />
++          <button id="21" action="381" text="Connect" model="440" />
++          <button id="22" action="387" text="Disconnect" model="441" />
++          <button id="25" action="610" text="Phones" model="443" />
++          <button id="28" action="520" text="Settings" model="442" />
+           <label id="27" text="" model="386">
+             <properties><property id="2" value="false" /></properties>
+           </label>
+           <label id="23" text="" model="382" />
+         </components>
+       </hmiState>
+-      <hmiState id="600" text="Einstellungen" textModel="550">
++      <hmiState id="600" text="Settings" textModel="550">
+         <components>
+           <checkbox id="602" action="521" model="560" textModel="551" />
+           <checkbox id="603" action="522" model="561" textModel="552" />
+-          <button id="605" action="525" text="Dunkelmodus" model="554" />
++          <button id="605" action="525" text="Dark mode" model="554" />
+           <label id="604" text="" model="553">
+             <properties><property id="2" value="false" /></properties>
+           </label>
+         </components>
+       </hmiState>
+-      <hmiState id="40" text="Telefone">
++      <hmiState id="40" text="Phones" textModel="444">
+         <components>
+-          <button id="41" action="617" text="Telefon hinzufügen" />
++          <button id="41" action="617" text="Add a phone" model="445" />
+           <separator id="43" />
+           <list id="42" model="621" action="611" />
+         </components>
+       </hmiState>
+-      <hmiState id="50" text="Telefon" textModel="666">
++      <hmiState id="50" text="Phone" textModel="666">
+         <components>
+-          <checkbox id="51" action="619" model="629" textModel="636" text="Haupttelefon" />
+-          <button id="52" action="618" text="Verbinden" model="628" />
+-          <button id="53" action="620" text="Entfernen" model="630" />
++          <checkbox id="51" action="619" model="629" textModel="636" text="Main phone" />
++          <button id="52" action="618" text="Connect" model="628" />
++          <button id="53" action="620" text="Remove" model="630" />
+         </components>
+       </hmiState>
+-      <hmiState id="60" text="Telefon entfernen">
++      <hmiState id="60" text="Remove phone" textModel="447">
+         <components>
+           <label id="61" text="" model="637" />
+-          <button id="62" action="638" text="Entfernen" model="639" />
+-          <button id="63" action="644" text="Abbrechen" model="641" />
++          <button id="62" action="638" text="Remove" model="639" />
++          <button id="63" action="644" text="Cancel" model="641" />
+         </components>
+       </hmiState>
+-      <hmiState id="70" text="Bluetooth-Kopplung">
++      <hmiState id="70" text="Bluetooth pairing" textModel="448">
+         <components>
+           <label id="71" text="" model="653" />
+           <label id="72" text="" model="654" />
+-          <button id="74" action="650" text="Ja" model="656" />
+-          <button id="75" action="651" text="Nein" model="657" />
++          <button id="74" action="650" text="Yes" model="656" />
++          <button id="75" action="651" text="No" model="657" />
+         </components>
+       </hmiState>
+-      <hmiState id="80" text="Telefon hinzufügen">
++      <hmiState id="80" text="Add a phone" textModel="446">
+         <components>
+           <label id="81" text="" model="661" />
+-          <button id="82" action="660" text="Weiter" model="662" />
++          <button id="82" action="660" text="Next" model="662" />
+         </components>
+       </hmiState>
+-      <hmiState id="30" text="Dunkelmodus">
++      <hmiState id="30" text="Dark mode" textModel="449">
+         <components>
+           <radiobutton id="31" action="391" model="562" textModel="395" />
+           <radiobutton id="32" action="392" model="563" textModel="396" />
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index 9f00880..1914eff 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -4079,7 +4079,7 @@ static int hud_boost(struct cpl_guidance* g, int* percent, long now) {
+     *percent = v >= HUD_BOOST_FULL ? 100 : v * 100 / HUD_BOOST_FULL;
+     g->type = 0; g->unit = 5;
+     g->distance[0] = (char)('0' + v / 10); g->distance[1] = '.'; g->distance[2] = (char)('0' + v % 10); g->distance[3] = 0;
+-    copy_str(g->road, "Ladedruck", sizeof g->road);
++    copy_str(g->road, g_lang == CPL_LANG_DE ? "Ladedruck" : "Boost", sizeof g->road);
+     return 1;
+ }
+ /* The bar's value for this guidance, -1 none. Another turn: another kind or street, or the distance jumps up. */
+@@ -4245,7 +4245,7 @@ static void hud_tick(long now) {
+             if (g_hud_frames[0].area) use = &g_hud_frames[0];
+             want = 1; kind = HUD_GAUGE; deg = v * 100 / 16; g.type = 0; g.unit = 5;
+             g.distance[0] = (char)('0' + v / 10); g.distance[1] = '.'; g.distance[2] = (char)('0' + v % 10); g.distance[3] = 0;
+-            copy_str(g.road, "Ladedruck Demo", sizeof g.road);
++            copy_str(g.road, g_lang == CPL_LANG_DE ? "Ladedruck Demo" : "Boost demo", sizeof g.road);
+             aa = g_hud_aa;
+         }
+     } else if (g_hud_test == 2) {
+@@ -6846,6 +6846,7 @@ extern "C" void cicplay_hmi_lang(int cic_lang) {
+     int lang = cpl_lang_from_cic(cic_lang);
+     if (lang == g_lang) return;
+     g_lang = lang;
++    g_hud_lang = lang;
+     clog_val("texts: page language (0 en, 1 de, 2 fr, 3 it, 4 es, 5 nl, 6 pt, 7 pl)", lang);
+     void* app = g_app;
+     if (!app) return;
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index 8bd0587..dbe3eb2 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -449,14 +449,20 @@ static void hud_road(HudQueue* q, unsigned area, const char* s) {
+     for (int i = 0; i < m; ++i) hud_u16(c, out[i]);
+     hud_u16(c, 0);
+ }
+-/* At a roundabout the way out's number in front of the street. to: at least 80 bytes. */
++/* At a roundabout the way out's number in front of the street, in the CIC's language. to: at least 80 bytes. */
++static volatile int g_hud_lang = 0;          /* CPL_LANG_* (cpl_i18n.h) */
+ static void hud_road_text(char* to, int type, const char* road) {
+     int n = 0, x = type >= 28 && type <= 46 ? type - 27 : 0;
+-    static const char t[] = ". Ausfahrt ";
++    /* en de fr it es nl pt pl; German has the number first */
++    static const char kExit[8][12] = {"Exit ", ". Ausfahrt ", "Sortie ", "Uscita ", "Salida ", "Afslag ", "Sa\303\255da ", "Zjazd "};
++    int lang = g_hud_lang >= 0 && g_hud_lang < 8 ? g_hud_lang : 0;
++    const char* t = kExit[lang];
+     if (x) {
++        if (lang != 1) for (int i = 0; t[i]; ++i) to[n++] = t[i];
+         if (x > 9) to[n++] = '1';
+         to[n++] = (char)('0' + x % 10);
+-        for (int i = 0; t[i]; ++i) to[n++] = t[i];
++        if (lang == 1) for (int i = 0; t[i]; ++i) to[n++] = t[i];
++        else to[n++] = ' ';
+     }
+     for (int i = 0; road[i] && n < 79; ++i) to[n++] = road[i];
+     to[n] = 0;

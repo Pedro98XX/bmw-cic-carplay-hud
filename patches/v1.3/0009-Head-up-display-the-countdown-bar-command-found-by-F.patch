@@ -1,0 +1,302 @@
+From ebedf7ac79c44f3af1085ca51f79e912773a3edf Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 12:05:30 +0100
+Subject: [PATCH 09/10] Head-up display: the countdown bar (command found by
+ FullBashes); BMW's areas looked for again while the CIC starts
+
+---
+ cpl/src/cic/cicplay.c        |  7 +++++
+ cpl/src/cic/cpl_paths.h      |  2 ++
+ cpl/src/plugin/aa_guidance.h |  1 +
+ cpl/src/plugin/cpl_hmi.cpp   | 61 ++++++++++++++++++++++++++++++------
+ cpl/src/plugin/hud_arrow.h   | 24 ++++++++++++--
+ 5 files changed, 82 insertions(+), 13 deletions(-)
+
+diff --git a/cpl/src/cic/cicplay.c b/cpl/src/cic/cicplay.c
+index d24c3c6..df6acf4 100644
+--- a/cpl/src/cic/cicplay.c
++++ b/cpl/src/cic/cicplay.c
+@@ -1290,6 +1290,7 @@ struct rg_maneuver { uint8_t known, type, has_angle, left; int16_t angle; char r
+ static pthread_mutex_t g_rg_lock = PTHREAD_MUTEX_INITIALIZER;
+ static struct rg_maneuver g_rg[RG_MANEUVERS];
+ static int g_rg_state, g_rg_next = -1, g_rg_unit;
++static int g_rg_meters = -1;
+ static int64_t g_rg_at;                             /* when the last 0x5201 came */
+ static char g_rg_distance[12];
+ 
+@@ -1299,6 +1300,7 @@ static void rg_clear(void)
+     memset(g_rg, 0, sizeof(g_rg));
+     g_rg_state = g_rg_unit = 0;
+     g_rg_next = -1;
++    g_rg_meters = -1;
+     g_rg_distance[0] = '\0';
+     pthread_mutex_unlock(&g_rg_lock);
+ }
+@@ -1346,6 +1348,8 @@ static void rg_update(uint16_t id, const uint8_t *body, size_t len)
+         g_rg_at = mono_ms();
+         if (iap2_param_find(body, len, 1, &p) == 1 && iap2_param_u8(&p, &b) == 0)
+             g_rg_state = b;
++        if (iap2_param_find(body, len, 10, &p) == 1 && p.len == 4)
++            g_rg_meters = p.data[0] ? 0xffffff : p.data[1] << 16 | p.data[2] << 8 | p.data[3];
+         if (iap2_param_find(body, len, 11, &p) == 1 &&
+             iap2_param_string(&p, g_rg_distance, sizeof(g_rg_distance)) != 0)
+             g_rg_distance[0] = '\0';
+@@ -1355,6 +1359,7 @@ static void rg_update(uint16_t id, const uint8_t *body, size_t len)
+             g_rg_next = p.len >= 2 ? (p.data[0] << 8 | p.data[1]) : -1;
+         if (g_rg_state == 0) {
+             g_rg_next = -1;
++            g_rg_meters = -1;
+             g_rg_distance[0] = '\0';
+         }
+     }
+@@ -1364,6 +1369,7 @@ static void rg_update(uint16_t id, const uint8_t *body, size_t len)
+ int cicplay_guidance(struct cpl_guidance *g)
+ {
+     memset(g, 0, sizeof(*g));
++    g->meters = -1;
+     pthread_mutex_lock(&g_rg_lock);
+     if (mono_ms() - g_rg_at <= RG_STALE_MS && g_rg_state != 0 && g_rg_state != 2 && g_rg_next >= 0 && g_rg_next < RG_MANEUVERS && g_rg[g_rg_next].known) {
+         const struct rg_maneuver *m = &g_rg[g_rg_next];
+@@ -1373,6 +1379,7 @@ int cicplay_guidance(struct cpl_guidance *g)
+         g->angle = m->angle;
+         g->left_hand = m->left;
+         g->unit = g_rg_unit;
++        g->meters = g_rg_meters;
+         snprintf(g->distance, sizeof(g->distance), "%s", g_rg_distance);
+         snprintf(g->road, sizeof(g->road), "%s", m->road);
+     }
+diff --git a/cpl/src/cic/cpl_paths.h b/cpl/src/cic/cpl_paths.h
+index 20a415f..e403dc3 100644
+--- a/cpl/src/cic/cpl_paths.h
++++ b/cpl/src/cic/cpl_paths.h
+@@ -404,12 +404,14 @@ struct cpl_location {
+ #define CPL_STREET_ON CPL_DIR "/street.on" /* exists = the next street in F models, too */
+ #define CPL_GAUGETEST_ON CPL_DIR "/gaugetest.on" /* for a test: a dial with made-up values at the first Connect after a start */
+ #define CPL_BOOST_ON CPL_DIR "/boost.on" /* exists = the boost pressure as a dial while nobody guides (BMW M57 with DDE 6; cpl_boost.h) */
++#define CPL_ARROWS_BAR_OFF CPL_DIR "/arrows-bar.off" /* exists = no countdown bar beside the arrow (the area BMW made for its own) */
+ #define CPL_ARROWTEST_ON CPL_DIR "/arrowtest.on" /* for a test: two arrows without a route after each Connect */
+ 
+ /* The phone's route guidance (iAP2 0x5201 / 0x5202), cicplay_guidance(). type: the maneuver's kind as the phone numbers
+  * it; angle: the way out, clockwise from straight on; unit: 0 km, 1 mi, 2 m, 3 yd, 4 ft. */
+ struct cpl_guidance {
+     int active, type, has_angle, angle, left_hand, unit;
++    int meters;                 /* to the maneuver, -1 not known */
+     char distance[12];
+     char road[64];              /* the street the maneuver leads to (0x5202 parameter 4), UTF-8; may be empty */
+ };
+diff --git a/cpl/src/plugin/aa_guidance.h b/cpl/src/plugin/aa_guidance.h
+index c092b07..c1bd112 100644
+--- a/cpl/src/plugin/aa_guidance.h
++++ b/cpl/src/plugin/aa_guidance.h
+@@ -73,6 +73,7 @@ static int aag_guidance(const AaNav* a, unsigned now, cpl_guidance* g) {
+     for (; a->distance[i] && i + 1 < sizeof g->distance; ++i) { g->distance[i] = a->distance[i]; digits |= a->distance[i] >= '0' && a->distance[i] <= '9'; }
+     g->distance[i] = 0;
+     g->unit = a->unit > 0 && a->unit < 8 ? unit[a->unit] : 2;
++    g->meters = a->meters >= 0 ? a->meters : -1;
+     if (!digits || a->unit < 1 || a->unit > 7) {                    /* no text of the phone's: from the metres */
+         g->distance[0] = 0;
+         if (a->meters >= 0 && a->meters < 950) { g->unit = 2; aag_number(g->distance, sizeof g->distance, a->meters < 100 ? (a->meters + 5) / 10 * 10 : (a->meters + 25) / 50 * 50); }
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index 940d3a7..9f00880 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -4037,7 +4037,9 @@ static int g_hud_test = 0;                         /* 0 none, 1 to do, 2 on */
+ static long g_hud_test_at = 0;
+ static long g_hud_first_at = 0;                    /* the first command of this Connect; -1 looked at */
+ static volatile int g_hud_aa = 0;                  /* what is on show (or on its way) is Android Auto's */
+-static void hud_forget() { g_hud_aa = 0; g_hud_q.n = 0; g_hud_shown = 0; g_hud_kind = -1; g_hud_dist[0] = g_hud_unit[0] = 1; g_hud_dist[1] = g_hud_unit[1] = 0; g_hud_road[0] = 1; g_hud_road[1] = 0; }
++static int g_hud_bar_on = 1, g_hud_bar_sent = -1;  /* no arrows-bar.off; the bar's value on show, -1 hidden */
++static int g_hud_bar_span = 0, g_hud_bar_type = -1; static char g_hud_bar_road[64];     /* the turn it counts down to */
++static void hud_forget() { g_hud_bar_sent = -1; g_hud_bar_span = 0; g_hud_aa = 0; g_hud_q.n = 0; g_hud_shown = 0; g_hud_kind = -1; g_hud_dist[0] = g_hud_unit[0] = 1; g_hud_dist[1] = g_hud_unit[1] = 0; g_hud_road[0] = 1; g_hud_road[1] = 0; }
+ /* ---- Android Auto's guidance (aa_guidance.h) ----
+  * AAPlugin's session has no tick of ours: a thread looks once a second whether its phone guides, and then runs hud_tick,
+  * and nothing else, on the HMI thread four times a second (aah_*, below hud_install). CarPlay's guidance goes first. */
+@@ -4080,6 +4082,16 @@ static int hud_boost(struct cpl_guidance* g, int* percent, long now) {
+     copy_str(g->road, "Ladedruck", sizeof g->road);
+     return 1;
+ }
++/* The bar's value for this guidance, -1 none. Another turn: another kind or street, or the distance jumps up. */
++static int hud_bar_now(const struct cpl_guidance* g) {
++    static int last = 0;
++    if (!g_hud_bar_on || g->type == 11 || g->meters < 0) return -1;
++    if (!g_hud_bar_span || g->type != g_hud_bar_type || g->meters > last + 100 || !str_eq(g->road, g_hud_bar_road)) {
++        g_hud_bar_span = hud_bar_span(g->meters); g_hud_bar_type = g->type; copy_str(g_hud_bar_road, g->road, sizeof g_hud_bar_road);
++    }
++    last = g->meters;
++    return hud_bar_of(g->meters, g_hud_bar_span, g_hud_bar_sent >= 0);
++}
+ /* The guidance to draw, 0 none. *aa: it is Android Auto's. */
+ static int hud_source(struct cpl_guidance* g, int* aa) {
+     *aa = 0;
+@@ -4091,8 +4103,11 @@ static int hud_needs_tick() {
+     return g_hud_ok && ((!g_hud_aa && (g_hud_shown || g_hud_q.n || g_hud_test)) || (cicplay_guidance(&g) && g.active));
+ }
+ /* The areas' numbers, from the memory of BMW's navigation (another process): only read, once per Connect, on a thread of
+- * its own. 0 not looked yet, 1 looking, 2 done. The object's place is kept for the next Connect. */
+-static volatile int g_hud_look = 0;
++ * its own. 0 not looked yet, 1 looking, 2 done, 3 not there yet: the CIC may still be starting, so it is looked for again
++ * while the phone guides (hud_tick). The object's place is kept for the next Connect. */
++static volatile int g_hud_look = 0, g_hud_look_tries = 0;
++static volatile long g_hud_look_at = 0;
++enum { HUD_LOOK_AGAIN_MS = 20000, HUD_LOOK_TRIES = 20 };
+ static int g_hud_nav_pid = 0; static unsigned long g_hud_nav_at = 0;
+ static int hud_peek(int fd, unsigned long at, void* to, unsigned n) {
+     return lseek(fd, (long)at, 0) == (long)at ? read(fd, to, n) : -1;
+@@ -4152,7 +4167,8 @@ static void* hud_look_thread(void*) {
+     }
+     if (found && !own && frame == 2 && g_hud_frames[0].area) { frame = 1; own = 1; }
+     if (own) g_hud_at = g_hud_frames[frame - 1];
+-    else { g_hud_ok = 0; clog("cluster arrows: off, the cluster's areas were not found in BMW's navigation"); }
++    else if (++g_hud_look_tries >= HUD_LOOK_TRIES) { g_hud_ok = 0; clog("cluster arrows: off, the cluster's areas were not found in BMW's navigation"); }
++    else if (g_hud_look_tries == 1) clog("cluster arrows: the cluster's areas are not there yet, looked for again");
+     unsigned char mid[8] = {0}, size[8] = {0};
+     int middle = fd >= 0 && hud_peek(fd, g_hud_nav->middle, mid, 8) == 8 && hud_middle_from(mid, &g_hud_at);
+     if (fd >= 0 && hud_peek(fd, g_hud_nav->size, size, 8) == 8 && middle && own &&
+@@ -4171,8 +4187,8 @@ static void* hud_look_thread(void*) {
+         n = put_str(t, n, " device="); n = put_hex(t, n, bmw.device); n = put_str(t, n, " block="); n = put_int(t, n, (int)bmw.block);
+         n = put_str(t, n, "."); n = put_int(t, n, (int)bmw.instance); t[n] = 0; clog(t);
+     }
+-    if (g_logs && found) hud_state_log("at Connect", o);
+-    if (g_logs) {
++    if (g_logs && found && own) hud_state_log("at Connect", o);
++    if (g_logs && (own || g_hud_look_tries <= 1 || !g_hud_ok)) {
+         char t[240]; unsigned n = put_str(t, 0, "cluster arrows: BMW's navigation pid="); n = put_int(t, n, g_hud_nav_pid);
+         n = put_str(t, n, " object="); n = put_hex(t, n, g_hud_nav_at); n = put_str(t, n, " ms="); n = put_int(t, n, (int)(mono_ms() - t0));
+         n = put_str(t, n, " KB="); n = put_int(t, n, (int)read_kb); t[n] = 0; clog(t);
+@@ -4185,13 +4201,14 @@ static void* hud_look_thread(void*) {
+         n = put_str(t, 0, own ? "cluster arrows: areas from this cluster:" : "cluster arrows: areas not read:");
+         n = put_str(t, n, " frame="); n = put_int(t, n, HUD_AREA); n = put_str(t, n, " arrow="); n = put_int(t, n, HUD_BUF_A);
+         n = put_str(t, n, "/"); n = put_int(t, n, HUD_BUF_B); n = put_str(t, n, " distance="); n = put_int(t, n, HUD_DIST);
+-        n = put_str(t, n, " unit="); n = put_int(t, n, HUD_UNIT); n = put_str(t, n, " instead of frame="); n = put_int(t, n, g_hud_at.other); n = put_str(t, n, " colour="); n = put_int(t, n, g_hud_at.colour); t[n] = 0; clog(t);
++        n = put_str(t, n, " unit="); n = put_int(t, n, HUD_UNIT); n = put_str(t, n, " instead of frame="); n = put_int(t, n, g_hud_at.other); n = put_str(t, n, " colour="); n = put_int(t, n, g_hud_at.colour); n = put_str(t, n, " bar="); n = put_int(t, n, g_hud_at.bar); t[n] = 0; clog(t);
+         n = put_str(t, 0, middle ? "cluster arrows: drawn around " : "cluster arrows: drawn, not read, around "); n = put_int(t, n, g_hud_at.cx);
+         n = put_str(t, n, ","); n = put_int(t, n, g_hud_at.cy); n = put_str(t, n, " display="); n = put_int(t, n, (int)hud_word(size));
+         n = put_str(t, n, "x"); n = put_int(t, n, (int)hud_word(size + 4)); t[n] = 0; clog(t);
+     }
+     if (fd >= 0) close(fd);
+-    g_hud_look = 2;
++    g_hud_look_at = mono_ms();
++    g_hud_look = own ? 2 : 3;
+     return 0;
+ }
+ /* 5 s after the first commands of a Connect, and after the self-test: did BMW's navigation see answers to our commands
+@@ -4206,6 +4223,10 @@ static void* hud_after_thread(void*) {
+ }
+ /* HMI thread, every tick. */
+ static void hud_tick(long now) {
++    if (g_hud_ok && g_hud_look == 3 && now - g_hud_look_at >= HUD_LOOK_AGAIN_MS) {
++        g_hud_look = 1;
++        if (spawn(&hud_look_thread) != 0) { g_hud_look_at = now; g_hud_look = 3; }
++    }
+     if (!g_hud_ok || g_hud_look != 2) return;
+     struct cpl_guidance g;
+     int aa = 0, want = hud_source(&g, &aa), deg = 0;
+@@ -4257,7 +4278,15 @@ static void hud_tick(long now) {
+         b[n] = 0; clog(b);
+     }
+     int bmw = hud_bmw();
+-    if (bmw) { hud_log(bmw > 0 ? 2 : 3); hud_forget(); return; }   /* what is there is BMW's now */
++    if (bmw) {                                             /* what is there is BMW's now, but it does not know of our bar */
++        hud_log(bmw > 0 ? 2 : 3);
++        if (g_hud_bar_sent >= 0) {
++            static HudQueue off; off.at = off.n = 0; hud_show(&off, g_hud_at.bar, 0);
++            char* to = hud_proxy();
++            if (to) hud_send(to, &off.c[0]);
++        }
++        hud_forget(); return;
++    }
+     char* fn = hud_proxy();
+     if (!fn) { hud_forget(); return; }
+     if (!g_hud_q.n) {                                      /* the last change is out */
+@@ -4286,7 +4315,18 @@ static void hud_tick(long now) {
+                 static int texts = 0;
+                 if (g_logs && texts < 100) { ++texts; char t[80]; unsigned n = put_str(t, 0, "cluster arrows: distance \""); n = put_str(t, n, s); n = put_str(t, n, "\" \""); n = put_str(t, n, u); n = put_str(t, n, "\""); t[n] = 0; clog(t); }
+             }
++            if (g_hud_at.bar) {
++                int v = kind == HUD_GAUGE || g_hud_test == 2 ? -1 : hud_bar_now(&g);
++                int step = v - g_hud_bar_sent;
++                if (v < 0 ? g_hud_bar_sent >= 0 : g_hud_bar_sent < 0 || step >= 3 || step <= -3 || (!v && g_hud_bar_sent)) {
++                    if (v >= 0) hud_bar_value(&g_hud_q, g_hud_at.bar, v);
++                    if ((v < 0) != (g_hud_bar_sent < 0)) { hud_show(&g_hud_q, g_hud_at.bar, v >= 0); if (g_logs) clog_val("cluster arrows: countdown bar, metres for all of it (0: hidden)", v >= 0 ? g_hud_bar_span : 0); }
++                    g_hud_bar_sent = v < 0 ? -1 : v;
++                }
++            }
+         } else {
++            if (g_hud_bar_sent >= 0) { hud_show(&g_hud_q, g_hud_at.bar, 0); g_hud_bar_sent = -1; }
++            g_hud_bar_span = 0;
+             hud_end(&g_hud_q);
+             g_hud_shown = 0; g_hud_kind = -1; g_hud_dist[0] = g_hud_unit[0] = 1; g_hud_dist[1] = g_hud_unit[1] = 0; g_hud_road[0] = 1; g_hud_road[1] = 0;
+             hud_log(1);
+@@ -4329,7 +4369,8 @@ static void hud_install(void* self) {
+     if (ok && !g_hud_slot) { g_hud_orig = vt[11]; g_hud_slot = vt + 11; *g_hud_slot = (unsigned long)&cpl_hud_unknown; }
+     if (ok && !g_hud_gate_slot) { g_hud_gate_orig = gt[18]; g_hud_gate_slot = gt + 18; *g_hud_gate_slot = (unsigned long)&cpl_hud_gate; }
+     if (ok) { g_hud_vptr = (unsigned long)(vt + 2); g_hud_nav_vptr = (unsigned long)(nt + 2); }
+-    g_hud_ok = ok; g_hud_logged = 0; g_hud_first_at = 0;
++    g_hud_ok = ok; g_hud_logged = 0; g_hud_first_at = 0; g_hud_look_tries = 0;
++    g_hud_bar_on = !file_exists(CPL_ARROWS_BAR_OFF);
+     clog_val("cluster arrows ready", ok);
+     g_hud_test = ok && hud_test_wanted();
+     if (g_hud_look != 1) g_hud_street = file_exists(CPL_STREET_ON);
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index b0a8f93..8bd0587 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -18,8 +18,8 @@
+  * guidance (setRouteGuideState, 0x089ca224: the arrow areas' visibility, then 20E from frame 1 to frame 2) and the first one,
+  * which has the next street too, only close to a turn, or always if so coded; it draws each arrow into both. other: the
+  * frame that is not used, 0 if there is only one. cx, cy: the picture's middle. */
+-struct HudAreas { unsigned char area, dist, unit, a, b, colour; short cx, cy; unsigned char other, half, road, wide; };   /* road: the next street, 0 if none; wide: one line of 21 letters, else two of 13 */
+-static HudAreas g_hud_at = {1, 13, 14, 4, 5, 2, 59, 42, 0, 38, 0};
++struct HudAreas { unsigned char area, dist, unit, a, b, colour; short cx, cy; unsigned char other, half, road, wide, bar; };   /* bar: BMW's "Bargraph", 0 if none; road: the next street, 0 if none; wide: one line of 21 letters, else two of 13 */
++static HudAreas g_hud_at = {1, 13, 14, 4, 5, 2, 59, 42, 0, 38, 0, 0, 0};
+ #define HUD_AREA g_hud_at.area
+ #define HUD_DIST g_hud_at.dist
+ #define HUD_UNIT g_hud_at.unit
+@@ -34,6 +34,7 @@ static const HudNav kHudNav1107 = {0x089cda2cUL, 0x09ad6238UL, 0x09ad63ecUL, 0x0
+ static const HudNav* g_hud_nav = &kHudNav1107;
+ enum { HUDR_BYTES = 3684,
+        HUDR_KIND = 2948, HUDR_FRAME = 2988, HUDR_ROAD = 2992, HUDR_DIST = 2996, HUDR_UNIT = 3000, HUDR_ICON1 = 3004, HUDR_ICON2 = 3008,
++       HUDR_BAR = 3012 /* frame 1 only: setVisibilityBargraph, 0x089c7078 */,
+        HUDR_FRAME2 = 3032, HUDR_DIST2 = 3036, HUDR_UNIT2 = 3040, HUDR_ICON2_1 = 3044, HUDR_ICON2_2 = 3048,
+        HUDR_TIMING = 3680 /* 2: coded to stay in frame 1 */ };
+ static unsigned hud_word(const unsigned char* p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+@@ -94,6 +95,10 @@ static int hud_areas_from(const unsigned char* o, int frame, HudAreas* to) {
+     unsigned road = frame == 2 ? 0 : hud_word(o + HUDR_ROAD);
+     to->road = (unsigned char)((o[HUDR_KIND] == 1 || g_hud_street) && road < 256 ? road : 0);     /* tried with the E60's head-up display only */
+     to->wide = o[HUDR_KIND] == 2;
++    unsigned bar = frame == 2 ? 0 : hud_word(o + HUDR_BAR);
++    int free = bar && bar < 256 && bar != road;
++    for (int i = 0; free && i < 5; ++i) free = bar != v[i];
++    to->bar = (unsigned char)(free ? bar : 0);
+     to->colour = o[HUDR_KIND] == 2 ? 4 : 2;        /* with a head-up display BMW draws in 4, else in 2 */
+     return 1;
+ }
+@@ -113,7 +118,7 @@ struct HudQueue { int at, n; HudCmd c[HUD_MAX_CMD]; };
+  * subtype, device, block, instance, function, operation, flags. */
+ enum { HUD_GATE_HEAD = 12, HUD_GATE_BYTES = HUD_GATE_HEAD + HUD_CMD_BYTES };
+ static int hud_is_drawing(unsigned block, unsigned fkt, unsigned op) {
+-    return block == 0x82 && op == 6 && (fkt == 0x204 || fkt == 0x20e || fkt == 0x210 || fkt == 0x21b || fkt == 0x21d || fkt == 0x220);
++    return block == 0x82 && op == 6 && (fkt == 0x204 || fkt == 0x20e || fkt == 0x210 || fkt == 0x21b || fkt == 0x21d || fkt == 0x220 || fkt == 0x227);
+ }
+ /* The bytes to send, 0 if it does not fit. */
+ static unsigned hud_gate_message(unsigned char* to, unsigned device, unsigned block, unsigned instance, unsigned fkt, unsigned op,
+@@ -316,6 +321,19 @@ static HudCmd* hud_cmd(HudQueue* q, unsigned fkt, unsigned area) {
+ static void hud_u8(HudCmd* c, int v) { if (c && c->len < HUD_CMD_BYTES) c->b[c->len++] = (unsigned char)v; }
+ static void hud_u16(HudCmd* c, int v) { hud_u8(c, v >> 8 & 0xff); hud_u8(c, v & 0xff); }
+ static void hud_show(HudQueue* q, unsigned area, int on) { if (area) hud_u8(hud_cmd(q, 0x204, area), on ? 1 : 0); }
++/* The countdown bar, 0 .. 255 (BMW's 0x089e7270; its limits are set at 0x089ca070). The cluster draws it by itself. The idea and
++ * the command's bytes come from FullBashes' bmw-cic-mmi, who has it running in an F25's cluster. */
++static void hud_bar_value(HudQueue* q, unsigned area, int v) {
++    HudCmd* c = hud_cmd(q, 0x227, area);
++    hud_u16(c, 0); hud_u16(c, v < 0 ? 0 : v > 255 ? 255 : v); hud_u8(c, 2);
++}
++/* It counts the last kilometre, or the whole way if the turn comes up nearer. -1: no bar. */
++enum { HUD_BAR_FAR = 1000, HUD_BAR_NEAR = 200 };
++static int hud_bar_span(int meters) { return meters > HUD_BAR_FAR ? HUD_BAR_FAR : meters < HUD_BAR_NEAR ? HUD_BAR_NEAR : meters; }
++static int hud_bar_of(int meters, int span, int on) {
++    if (meters < 0 || span <= 0 || meters > span + (on ? 50 : 0)) return -1;
++    return meters >= span ? 255 : meters * 255 / span;
++}
+ static void hud_clear(HudQueue* q, unsigned area) { hud_cmd(q, 0x220, area); }
+ static void hud_text(HudQueue* q, unsigned area, const char* s) {
+     if (!area) return;

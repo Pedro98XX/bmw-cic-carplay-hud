@@ -22,7 +22,7 @@ in other cars, so the plugin reads them at run time instead of using fixed value
 | 2 | Street |
 | 3 | Distance and its unit in one text |
 | 4, 5 | Arrow, two areas used in turn |
-| 6 | Bar (not used) |
+| 6 | Bar (used from v1.3 on) |
 
 Unlike the F11, there is no separate area for the unit and no second frame. The areas are visible even without an active
 BMW route.
@@ -42,6 +42,8 @@ Subtype and flags are 1. With another subtype, the gateway of BMW's navigation r
 | `204` | `00` or `01` | area off / on |
 | `20E` | new area (2) | show it in place of the old one |
 | `210` | `00`, text in UTF-16BE, `0000` | set the text |
+| `21B` | colour | colour of the next polygons |
+| `227` | value (4), `02` | bar, value 0 to 255 |
 | `21D` | number (2), `03`, n, n × (x, y) | filled convex polygon |
 | `220` | – | clear the area |
 
@@ -68,7 +70,7 @@ Apple Maps sends the iAP2 messages `0x5201` (state, distance, next maneuver) and
 angle). In the recordings, `0x5201` came about once a second, even at standstill. The longest gap during guidance was
 4 seconds.
 
-## Data from the Android phone (v1.2)
+## Data from the Android phone (from v1.2 on)
 
 On the navigation channel, Google Maps and Waze send the status (`0x8003`), the next turn (`0x8004`) and then the distance to
 it (`0x8005`). From logs of an E61, found by [seriyodessit](https://github.com/seriyodessit/bmw-cic-androidauto):

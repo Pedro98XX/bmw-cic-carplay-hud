@@ -22,7 +22,7 @@ Nummern abweichen. Das Plugin liest sie deshalb zur Laufzeit aus und benutzt kei
 | 2 | Straße |
 | 3 | Entfernung mit Einheit in einem Text |
 | 4, 5 | Pfeil, zwei Flächen im Wechsel |
-| 6 | Balken (nicht benutzt) |
+| 6 | Balken (ab v1.3 benutzt) |
 
 Anders als im F11 gibt es kein eigenes Feld für die Einheit und keinen zweiten Rahmen. Die Felder sind auch ohne aktive
 BMW-Route sichtbar.
@@ -42,6 +42,8 @@ Subtyp und Flags stehen auf 1. Bei anderem Subtyp ersetzt das Gateway der BMW-Na
 | `204` | `00` oder `01` | Feld aus / an |
 | `20E` | neues Feld (2) | statt des alten zeigen |
 | `210` | `00`, Text UTF-16BE, `0000` | Text setzen |
+| `21B` | Farbe | Farbe der nächsten Vielecke |
+| `227` | Wert (4), `02` | Balken, Wert 0 bis 255 |
 | `21D` | Nummer (2), `03`, n, n × (x, y) | gefülltes konvexes Vieleck |
 | `220` | – | Feld leeren |
 
@@ -68,7 +70,7 @@ Apple Maps liefert über iAP2 die Nachrichten `0x5201` (Zustand, Entfernung, nä
 Art, Straße und Winkel). In den Aufzeichnungen kam `0x5201` etwa einmal pro Sekunde, auch im Stand. Die längste Pause
 während einer Führung war 4 Sekunden.
 
-## Daten vom Android-Handy (v1.2)
+## Daten vom Android-Handy (ab v1.2)
 
 Google Maps und Waze senden auf dem Kanal für die Navigation den Status (`0x8003`), die nächste Abbiegung (`0x8004`) und danach
 die Entfernung dazu (`0x8005`). Aus Protokollen eines E61, gefunden von

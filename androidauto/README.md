@@ -1,4 +1,4 @@
-# Android Auto im Head-up-Display / in the head-up display (v1.2)
+# Android Auto im Head-up-Display / in the head-up display (v1.2, v1.3)
 
 **Deutsch:** Diese Patches ändern [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto) 1.1.3 von josemalm32. `libcicaa.so`
 fragt damit beim Handy die Navigation ab und legt Abbiegung, Straße und Entfernung in den gemeinsamen Speicher `/cicaa_nav`.
@@ -17,10 +17,12 @@ git apply /path/to/androidauto/patches/*.patch
 python3 tools/build.py
 ```
 
-Einbau / Installation: [Deutsch](../docs/EINBAU.md#3-android-auto-im-hud-nur-v12) ·
-[English](../docs/INSTALL.md#3-android-auto-in-the-head-up-display-v12-only)
+Einbau / Installation: [Deutsch](../docs/EINBAU.md#3-android-auto-im-hud-ab-v12) ·
+[English](../docs/INSTALL.md#3-android-auto-in-the-head-up-display-from-v12-on)
 
-**Stand / status:** nur am PC geprüft, noch in keinem Auto. Only checked on a PC, not in any car yet.
+**Stand / status:** Die Pfeile laufen in einem E60 und laut [Rückmeldung](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues/1) in einem E70 mit
+Yandex Navigator. v1.2 und v1.3 enthalten dieselbe `libcicaa.so`. The arrows work in an E60 and, according to a report, in an E70 with
+Yandex Navigator. v1.2 and v1.3 contain the same `libcicaa.so`.
 
 Was Google Maps und Waze wirklich senden, hat [seriyodessit](https://github.com/seriyodessit/bmw-cic-androidauto) in seinem E61
 herausgefunden. Sein Code wurde nicht übernommen. What Google Maps and Waze really send was found by seriyodessit in his E61. None

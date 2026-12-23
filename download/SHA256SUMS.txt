@@ -4,3 +4,6 @@ e8376bac028cd499fa8b1410fc19160e58e608e323f63b0ec40a8f6f68bc7ae5  carplay-hud-v1
 79adc03e89ef2b86c0b80d2d7808af1b45652bb4b90dc11bef99771a9a8ca68f  carplay-hud-v1.2.zip
 8f83412311766aca4b9606f970aac60cd24203bc58db2ff9ca9676e6aed9ae52  androidauto-hud-v1.2.zip
 fc0b68c898c0bcbc466b82e842faf9973d0a69db43734f497db92eda85c0f6b8  carplay-hud-v1.2-source.zip
+ff751a3d94964a30cc2088d973352ec75952e9c7ad2ff3c4105ea84e6bdb4cfe  carplay-hud-v1.3.zip
+72e49a5075e03116180a8589d9d083faa54ee0b2edda6f852c59b8c49696b02a  androidauto-hud-v1.3.zip
+f3faccb66770fa1890c6a1603117c763429373628e1133dda3d2d56b237bffca  carplay-hud-v1.3-source.zip
