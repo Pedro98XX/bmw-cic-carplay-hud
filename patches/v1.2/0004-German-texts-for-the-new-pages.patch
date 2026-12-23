@@ -1,0 +1,295 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 20:16:11 +0100
+Subject: [PATCH] German texts for the new pages
+
+---
+ cpl/src/cic/cpl_i18n.h      | 53 +++++++++++++++++++++++++++++++++++++
+ cpl/src/plugin/CPPlugin.xml | 42 ++++++++++++++---------------
+ cpl/src/plugin/cpl_hmi.cpp  | 50 +++++++++++++++++-----------------
+ 3 files changed, 100 insertions(+), 45 deletions(-)
+
+diff --git a/cpl/src/cic/cpl_i18n.h b/cpl/src/cic/cpl_i18n.h
+index 786d796..339e827 100644
+--- a/cpl/src/cic/cpl_i18n.h
++++ b/cpl/src/cic/cpl_i18n.h
+@@ -218,6 +218,59 @@ static unsigned cpl_tr_put(char *out, unsigned len, unsigned cap, const struct c
+     return len;
+ }
+ 
++/* Group 3, only in libcicplay.so: the "Phones", "Add a phone", pairing and "Dark mode" pages, so far in German only (every
++ * other language keeps the English). By their English, as group 2; the pieces keep their spaces. */
++struct cpl_de { const char *en, *de; };
++static const struct cpl_de kCplDe[] = {
++    {CPL_MSG_PHONE_HERE, " (verbunden)"},
++    {CPL_MSG_PHONE_IS_MAIN, " (Haupttelefon)"},
++    {CPL_MSG_PHONE_IS_LAST, " (zuletzt)"},
++    {CPL_MSG_PHONES_NONE, "Noch keine Telefone"},
++    {CPL_MSG_PHONE_CONNECT, "Verbinden"},
++    {CPL_MSG_PHONE_CONNECTED, "Verbunden"},
++    {CPL_MSG_PHONE_CONNECT_BUSY, "Verbinden: erst Trennen drücken"},
++    {CPL_MSG_PHONE_MAIN, "Haupttelefon"},
++    {CPL_MSG_PHONE_MAIN_NOT_SAVED, "Haupttelefon: nicht gespeichert"},
++    {CPL_MSG_PHONE_REMOVE, "Entfernen"},
++    {CPL_MSG_PHONE_REMOVE_BUSY, "Entfernen: erst Trennen drücken"},
++    {CPL_MSG_PHONE_REMOVE_ASK, "Wirklich entfernen: "},
++    {CPL_MSG_PHONE_KEEP, "Abbrechen"},
++    {CPL_MSG_ADD_STEPS, "Am iPhone Bluetooth und WLAN einschalten und Einstellungen > Bluetooth öffnen. Steht \"%s\" dort schon, antippen und Dieses Gerät ignorieren wählen. Dann Weiter drücken."},
++    {CPL_MSG_ADD_WAIT, "Jetzt am iPhone unter Einstellungen > Bluetooth auf \"%s\" tippen. Danach erscheint hier der Code."},
++    {CPL_MSG_ADD_AGAIN, "Nicht gekoppelt. Für einen neuen Versuch am iPhone unter Einstellungen > Bluetooth auf \"%s\" tippen."},
++    {CPL_MSG_ADD_BUSY, "Ein Telefon ist verbunden. Auf der CarPlay-Seite Trennen drücken, dann Weiter."},
++    {CPL_MSG_ADD_NEXT, "Weiter"},
++    {CPL_MSG_ADD_WAITING, "Warte auf das iPhone..."},
++    {CPL_MSG_PAIR_WITH, "Kopplung mit "},
++    {CPL_MSG_PAIR_NONAME, "einem iPhone"},
++    {CPL_MSG_PAIR_ASK, "Zeigt das iPhone den Code unten an?"},
++    {CPL_MSG_PAIR_YES, "Ja, koppeln"},
++    {CPL_MSG_PAIR_NO, "Nein"},
++    {CPL_MSG_PAIR_ENDED, "Nicht gekoppelt: am iPhone neu versuchen"},
++    {CPL_MSG_DARK_ROW, "Dunkelmodus: "},
++    {CPL_MSG_DARK_NEVER, "Nie"},
++    {CPL_MSG_DARK_LIGHTS, "Bei Licht an"},
++    {CPL_MSG_DARK_NIGHT, "Nachts"},
++    {CPL_MSG_DARK_ALWAYS, "Immer"},
++    {CPL_MSG_DARK_BEAM, "Licht: "},
++    {CPL_MSG_DARK_ON, "an"},
++    {CPL_MSG_DARK_OFF, "aus"},
++    {CPL_MSG_DARK_DAY, "  Auto: "},
++    {CPL_MSG_DARK_IS_DAY, "Tag"},
++    {CPL_MSG_DARK_IS_NIGHT, "Nacht"},
++    {CPL_MSG_DARK_UNKNOWN, "unbekannt"},
++    {CPL_MSG_DARK_NEXT, "Ab dem nächsten Verbinden"},
++};
++static const char *cpl_de_text(const char *en, int lang) {
++    if (lang != CPL_LANG_DE) return en;
++    for (unsigned i = 0; i < sizeof kCplDe / sizeof kCplDe[0]; ++i) {
++        const char *a = kCplDe[i].en, *b = en;
++        while (*a && *a == *b) { ++a; ++b; }
++        if (*a == *b) return kCplDe[i].de;
++    }
++    return en;
++}
++
+ #endif
+ 
+ #endif
+diff --git a/cpl/src/plugin/CPPlugin.xml b/cpl/src/plugin/CPPlugin.xml
+index 50cf9f8..3bcc3b6 100644
+--- a/cpl/src/plugin/CPPlugin.xml
++++ b/cpl/src/plugin/CPPlugin.xml
+@@ -78,62 +78,62 @@
+     <hmiStates>
+       <hmiState id="20" text="Apple CarPlay">
+         <components>
+-          <button id="21" action="381" text="Connect" model="440" />
+-          <button id="22" action="387" text="Disconnect" model="441" />
+-          <button id="25" action="610" text="Phones" />
+-          <button id="28" action="520" text="Settings" model="442" />
++          <button id="21" action="381" text="Verbinden" model="440" />
++          <button id="22" action="387" text="Trennen" model="441" />
++          <button id="25" action="610" text="Telefone" />
++          <button id="28" action="520" text="Einstellungen" model="442" />
+           <label id="27" text="" model="386">
+             <properties><property id="2" value="false" /></properties>
+           </label>
+           <label id="23" text="" model="382" />
+         </components>
+       </hmiState>
+-      <hmiState id="600" text="Settings" textModel="550">
++      <hmiState id="600" text="Einstellungen" textModel="550">
+         <components>
+           <checkbox id="602" action="521" model="560" textModel="551" />
+           <checkbox id="603" action="522" model="561" textModel="552" />
+-          <button id="605" action="525" text="Dark mode" model="554" />
++          <button id="605" action="525" text="Dunkelmodus" model="554" />
+           <label id="604" text="" model="553">
+             <properties><property id="2" value="false" /></properties>
+           </label>
+         </components>
+       </hmiState>
+-      <hmiState id="40" text="Phones">
++      <hmiState id="40" text="Telefone">
+         <components>
+-          <button id="41" action="617" text="Add a phone" />
++          <button id="41" action="617" text="Telefon hinzufügen" />
+           <separator id="43" />
+           <list id="42" model="621" action="611" />
+         </components>
+       </hmiState>
+-      <hmiState id="50" text="Phone" textModel="666">
++      <hmiState id="50" text="Telefon" textModel="666">
+         <components>
+-          <checkbox id="51" action="619" model="629" textModel="636" text="Main phone" />
+-          <button id="52" action="618" text="Connect" model="628" />
+-          <button id="53" action="620" text="Remove" model="630" />
++          <checkbox id="51" action="619" model="629" textModel="636" text="Haupttelefon" />
++          <button id="52" action="618" text="Verbinden" model="628" />
++          <button id="53" action="620" text="Entfernen" model="630" />
+         </components>
+       </hmiState>
+-      <hmiState id="60" text="Remove phone">
++      <hmiState id="60" text="Telefon entfernen">
+         <components>
+           <label id="61" text="" model="637" />
+-          <button id="62" action="638" text="Remove" model="639" />
+-          <button id="63" action="644" text="Cancel" model="641" />
++          <button id="62" action="638" text="Entfernen" model="639" />
++          <button id="63" action="644" text="Abbrechen" model="641" />
+         </components>
+       </hmiState>
+-      <hmiState id="70" text="Bluetooth pairing">
++      <hmiState id="70" text="Bluetooth-Kopplung">
+         <components>
+           <label id="71" text="" model="653" />
+           <label id="72" text="" model="654" />
+-          <button id="74" action="650" text="Yes" model="656" />
+-          <button id="75" action="651" text="No" model="657" />
++          <button id="74" action="650" text="Ja" model="656" />
++          <button id="75" action="651" text="Nein" model="657" />
+         </components>
+       </hmiState>
+-      <hmiState id="80" text="Add a phone">
++      <hmiState id="80" text="Telefon hinzufügen">
+         <components>
+           <label id="81" text="" model="661" />
+-          <button id="82" action="660" text="Next" model="662" />
++          <button id="82" action="660" text="Weiter" model="662" />
+         </components>
+       </hmiState>
+-      <hmiState id="30" text="Dark mode">
++      <hmiState id="30" text="Dunkelmodus">
+         <components>
+           <radiobutton id="31" action="391" model="562" textModel="395" />
+           <radiobutton id="32" action="392" model="563" textModel="396" />
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index 3eb4f45..b590d24 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -253,8 +253,10 @@ static const cpl_tr* tr_lookup(const char* en) { return cpl_tr_row(kCplTr, sizeo
+ static unsigned int tr_append(char* buf, unsigned int pos, unsigned int cap, const char* en) {
+     int lang = g_lang;
+     const cpl_tr* r = lang != CPL_LANG_EN ? tr_lookup(en) : 0;
+-    return r ? cpl_tr_put(buf, pos, cap, r, lang) : put_cap(buf, pos, cap, en);
++    return r ? cpl_tr_put(buf, pos, cap, r, lang) : put_cap(buf, pos, cap, cpl_de_text(en, lang));
+ }
++/* A text of the pages of group 3 (cpl_i18n.h) in the CIC's language. */
++static const char* tx(const char* en) { return cpl_de_text(en, g_lang); }
+ /* One status part. No row of its own: a row "prefix%s" whose prefix starts the part is used, with the rest of the
+  * part (itself looked up) put where the %s is. */
+ static unsigned int tr_status_part(char* buf, unsigned int pos, unsigned int cap, const char* part) {
+@@ -3703,12 +3705,12 @@ enum { DARK_M_TEXT = 395, DARK_M_LINE = 399, DARK_T_FIRST = 562, DARK_EV_PAGE =
+ static const char* const kDarkText[DARK_MODES] = {CPL_MSG_DARK_NEVER, CPL_MSG_DARK_LIGHTS, CPL_MSG_DARK_NIGHT, CPL_MSG_DARK_ALWAYS};
+ /* The line on the page: what the car says now, or that the choice has to wait. */
+ static void dark_line() {
+-    if (!g_dark_told) { ui(g_app, DARK_M_LINE, g_dark_mode == DARK_NEVER ? "" : CPL_MSG_DARK_NEXT); return; }
++    if (!g_dark_told) { ui(g_app, DARK_M_LINE, g_dark_mode == DARK_NEVER ? "" : tx(CPL_MSG_DARK_NEXT)); return; }
+     int b = dark_by_beam(g_dark_s[0].last), d = dark_by_day(g_dark_s[1].last);
+-    char t[96]; unsigned n = put_str(t, 0, CPL_MSG_DARK_BEAM);
+-    n = put_str(t, n, b < 0 ? CPL_MSG_DARK_UNKNOWN : b ? CPL_MSG_DARK_ON : CPL_MSG_DARK_OFF);
+-    n = put_str(t, n, CPL_MSG_DARK_DAY);
+-    n = put_str(t, n, d < 0 ? CPL_MSG_DARK_UNKNOWN : d ? CPL_MSG_DARK_IS_NIGHT : CPL_MSG_DARK_IS_DAY);
++    char t[96]; unsigned n = put_str(t, 0, tx(CPL_MSG_DARK_BEAM));
++    n = put_str(t, n, b < 0 ? tx(CPL_MSG_DARK_UNKNOWN) : b ? tx(CPL_MSG_DARK_ON) : tx(CPL_MSG_DARK_OFF));
++    n = put_str(t, n, tx(CPL_MSG_DARK_DAY));
++    n = put_str(t, n, d < 0 ? tx(CPL_MSG_DARK_UNKNOWN) : d ? tx(CPL_MSG_DARK_IS_NIGHT) : tx(CPL_MSG_DARK_IS_DAY));
+     t[n] = 0; ui(g_app, DARK_M_LINE, t);
+ }
+ static void dark_decide() {
+@@ -6451,14 +6453,14 @@ static void phones_show(void* app) {
+     for (int i = 0; i < g_ph_n; ++i) {
+         const bt_phone& p = g_ph[i];
+         unsigned n = put_phone(t[i], 0, p);
+-        n = put_str(t[i], n, p.main ? CPL_MSG_PHONE_IS_MAIN : p.used && last ? CPL_MSG_PHONE_IS_LAST : "");
+-        n = put_str(t[i], n, p.here ? CPL_MSG_PHONE_HERE : "");
++        n = put_str(t[i], n, p.main ? tx(CPL_MSG_PHONE_IS_MAIN) : p.used && last ? tx(CPL_MSG_PHONE_IS_LAST) : "");
++        n = put_str(t[i], n, p.here ? tx(CPL_MSG_PHONE_HERE) : "");
+         t[i][n] = 0;
+         if (!p.main) last = 0;
+         rows[i] = t[i];
+     }
+     if (g_ph_n) ui_rows(app, MODEL_PHONE_LIST, rows, g_ph_n);
+-    else { rows[0] = CPL_MSG_PHONES_NONE; ui_rows(app, MODEL_PHONE_LIST, rows, 1); }   /* a row that does nothing */
++    else { rows[0] = tx(CPL_MSG_PHONES_NONE); ui_rows(app, MODEL_PHONE_LIST, rows, 1); }   /* a row that does nothing */
+ }
+ static const bt_phone* phone_chosen() {
+     phones_read();
+@@ -6473,20 +6475,20 @@ static void phone_show(void* app, int why) {
+     if (!p) return;
+     t[put_phone(t, 0, *p)] = 0;
+     ui(app, MODEL_PHONE_TITLE, t);
+-    ui(app, MODEL_PHONE_MAIN_TEXT, why == PHONE_MAIN_NOT_SAVED ? CPL_MSG_PHONE_MAIN_NOT_SAVED : CPL_MSG_PHONE_MAIN);
++    ui(app, MODEL_PHONE_MAIN_TEXT, why == PHONE_MAIN_NOT_SAVED ? tx(CPL_MSG_PHONE_MAIN_NOT_SAVED) : tx(CPL_MSG_PHONE_MAIN));
+     ui_bool(app, MODEL_PHONE_MAIN, p->main);
+-    ui(app, MODEL_PHONE_CONNECT, p->here ? CPL_MSG_PHONE_CONNECTED
+-                                 : why == PHONE_CONNECT_BUSY ? CPL_MSG_PHONE_CONNECT_BUSY : CPL_MSG_PHONE_CONNECT);
+-    ui(app, MODEL_PHONE_REMOVE, why == PHONE_REMOVE_BUSY ? CPL_MSG_PHONE_REMOVE_BUSY : CPL_MSG_PHONE_REMOVE);
++    ui(app, MODEL_PHONE_CONNECT, p->here ? tx(CPL_MSG_PHONE_CONNECTED)
++                                 : why == PHONE_CONNECT_BUSY ? tx(CPL_MSG_PHONE_CONNECT_BUSY) : tx(CPL_MSG_PHONE_CONNECT));
++    ui(app, MODEL_PHONE_REMOVE, why == PHONE_REMOVE_BUSY ? tx(CPL_MSG_PHONE_REMOVE_BUSY) : tx(CPL_MSG_PHONE_REMOVE));
+ }
+ static void phone_del_show(void* app) {
+     char t[PHONE_TEXT_MAX];
+     const bt_phone* p = phone_chosen();
+     if (!p) return;
+-    t[put_str(t, put_phone(t, put_str(t, 0, CPL_MSG_PHONE_REMOVE_ASK), *p), CPL_MSG_PHONE_REMOVE_END)] = 0;
++    t[put_str(t, put_phone(t, put_str(t, 0, tx(CPL_MSG_PHONE_REMOVE_ASK)), *p), CPL_MSG_PHONE_REMOVE_END)] = 0;
+     ui(app, MODEL_PHONE_DEL_LINE, t);
+-    ui(app, MODEL_PHONE_DEL_YES, CPL_MSG_PHONE_REMOVE);
+-    ui(app, MODEL_PHONE_DEL_NO, CPL_MSG_PHONE_KEEP);
++    ui(app, MODEL_PHONE_DEL_YES, tx(CPL_MSG_PHONE_REMOVE));
++    ui(app, MODEL_PHONE_DEL_NO, tx(CPL_MSG_PHONE_KEEP));
+ }
+ /* ---- "Add a phone": what to do on the iPhone, then Next turns Bluetooth on (a session, as Connect) and keeps the known
+  * phones out (bt_phones_ask). The pairing page opens by itself once the iPhone asks; Yes goes to the CarPlay page, where
+@@ -6495,15 +6497,15 @@ enum { ADD_STEPS, ADD_WAIT, ADD_AGAIN, ADD_BUSY };
+ static int g_add = ADD_STEPS;
+ static void add_show(void* app) {
+     char name[CPL_NAME_MAX], t[400];
+-    const char* f = g_add == ADD_WAIT ? CPL_MSG_ADD_WAIT : g_add == ADD_AGAIN ? CPL_MSG_ADD_AGAIN
+-                  : g_add == ADD_BUSY ? CPL_MSG_ADD_BUSY : CPL_MSG_ADD_STEPS;
++    const char* f = g_add == ADD_WAIT ? tx(CPL_MSG_ADD_WAIT) : g_add == ADD_AGAIN ? tx(CPL_MSG_ADD_AGAIN)
++                  : g_add == ADD_BUSY ? tx(CPL_MSG_ADD_BUSY) : tx(CPL_MSG_ADD_STEPS);
+     cpl_name_read(CPL_NAME_TXT, CPL_NAME, name, sizeof name);
+     unsigned n = 0;   /* f with its one %s (or none) filled; the texts and a name fit t */
+     for (; *f && !(f[0] == '%' && f[1] == 's'); ++f) t[n++] = *f;
+     if (*f) { n = put_str(t, n, name); n = put_str(t, n, f + 2); }
+     t[n] = 0;
+     ui(app, MODEL_ADD_TEXT, t);
+-    ui(app, MODEL_ADD_NEXT, g_add == ADD_WAIT || g_add == ADD_AGAIN ? CPL_MSG_ADD_WAITING : CPL_MSG_ADD_NEXT);
++    ui(app, MODEL_ADD_NEXT, g_add == ADD_WAIT || g_add == ADD_AGAIN ? tx(CPL_MSG_ADD_WAITING) : tx(CPL_MSG_ADD_NEXT));
+ }
+ static void add_open(void* app, int state) {
+     g_add = state;
+@@ -6539,7 +6541,7 @@ static void pair_show(void* app, int open) {
+         if (g_pair_shown) {   /* gone unanswered: no answer in time, or the iPhone ended it */
+             g_pair_shown = 0;
+             clog("pairing: the code left the page unanswered");
+-            ui(app, MODEL_PAIR_TEXT, CPL_MSG_PAIR_ENDED);
++            ui(app, MODEL_PAIR_TEXT, tx(CPL_MSG_PAIR_ENDED));
+             ui(app, MODEL_PAIR_CODE, "");
+         }
+         return;
+@@ -6548,16 +6550,16 @@ static void pair_show(void* app, int open) {
+     g_pair_shown = r;
+     /* the text, an Info label: "Pairing with <name>. Does the iPhone show the code below?"; under it the code on a line
+      * of its own (a plain label, so it stands apart from the text), then Yes / No */
+-    unsigned n = put_str(t, put_str(t, 0, CPL_MSG_PAIR_WITH), name[0] ? name : CPL_MSG_PAIR_NONAME);
+-    n = put_str(t, put_str(t, n, ". "), CPL_MSG_PAIR_ASK);
++    unsigned n = put_str(t, put_str(t, 0, tx(CPL_MSG_PAIR_WITH)), name[0] ? name : tx(CPL_MSG_PAIR_NONAME));
++    n = put_str(t, put_str(t, n, ". "), tx(CPL_MSG_PAIR_ASK));
+     t[n] = 0;
+     ui(app, MODEL_PAIR_TEXT, t);
+     n = put_str(t, 0, CPL_MSG_PAIR_CODE);
+     for (int i = 0; i < 6 && code[i]; ++i) { if (i == 3) t[n++] = ' '; t[n++] = code[i]; }
+     t[n] = 0;
+     ui(app, MODEL_PAIR_CODE, t);
+-    ui(app, MODEL_PAIR_YES, CPL_MSG_PAIR_YES);
+-    ui(app, MODEL_PAIR_NO, CPL_MSG_PAIR_NO);
++    ui(app, MODEL_PAIR_YES, tx(CPL_MSG_PAIR_YES));
++    ui(app, MODEL_PAIR_NO, tx(CPL_MSG_PAIR_NO));
+     if (fresh && open) { clog("pairing: the code page opened"); host_trigger(app, EVENT_PAIR); }
+ }
+ static void pair_job(void* app) { if (app) pair_show(app, 1); }
+-- 
+2.43.0
+

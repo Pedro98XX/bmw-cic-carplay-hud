@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 07:32:20 +0100
+Subject: [PATCH] Head-up display: B1107-501-1123S
+
+---
+ cpl/src/plugin/cpl_hmi.cpp | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index ded4980..940d3a7 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -3888,10 +3888,27 @@ static const HudCode kHudCode1121A[] = {
+     {0x08d0703cUL, 0x52, 0xd9eec5fau},
+     {0x08d07098UL, 0x90, 0x0e9fcb70u},
+ };
++/* B1107-501-1123S (F10, F12, F13, F30): from isaacrivas10's F13. The display was driven from outside there with the same
++ * places in BMW's navigation (his hudread.c). */
++static const HudCode kHudCode1123S[] = {
++    {0x08ce7ce4UL, 0x3a, 0xf3ddadc0u},
++    {0x08d1fcccUL, 0x2a, 0x8bc69e75u},
++    {0x08d1b770UL, 0xc2, 0xa4112d55u},
++    {0x08d1f34cUL, 0x20, 0x86584b49u},
++    {0x08d1f1fcUL, 0x20, 0x16478591u},
++    {0x08d1b858UL, 0xa6, 0xe98ef3e2u},
++    {0x0820cc80UL, 0x14, 0xed2848d2u},
++    {0x08d17194UL, 0xe8, 0xed3900e7u},
++    {0x08c11640UL, 0x3a, 0xc10c1b1eu},
++    {0x08d094d0UL, 0x3ac, 0x6d1ef3c3u},
++    {0x08d08428UL, 0x52, 0xd9eec5fau},
++    {0x08d08484UL, 0x90, 0x0e9fcb70u},
++};
+ struct HudBuild { const char* name; const HudCode* code; unsigned long unknown; HudNav nav; };   /* unknown: vtable entry 11. A new build: tools/hud_profile.py */
+ static const HudBuild kHudBuilds[] = {
+     {"B1107-501-1123B", kHudCode1123B, 0x08d0c960UL, kHudNav1107},
+     {"B1107-501-1121A", kHudCode1121A, 0x08d0c93cUL, kHudNav1107},
++    {"B1107-501-1123S", kHudCode1123S, 0x08d0dd28UL, kHudNav1107},
+ };
+ static const HudCode* g_hud_code = kHudCode1123B;
+ enum { HUD_PROXY_FN = 1736, HUD_NAV_ACTIVE = 5312, HUD_PER_TICK = 14 };
+-- 
+2.43.0
+

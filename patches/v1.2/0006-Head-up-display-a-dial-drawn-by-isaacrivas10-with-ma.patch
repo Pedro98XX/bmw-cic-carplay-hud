@@ -1,0 +1,178 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 06:52:04 +0100
+Subject: [PATCH] Head-up display: a dial, drawn by isaacrivas10, with made-up
+ values as a test (gaugetest.on)
+
+---
+ cpl/src/cic/cpl_paths.h    |  1 +
+ cpl/src/plugin/cpl_hmi.cpp | 25 ++++++++++++++++++----
+ cpl/src/plugin/hud_arrow.h | 44 +++++++++++++++++++++++++++++---------
+ 3 files changed, 56 insertions(+), 14 deletions(-)
+
+diff --git a/cpl/src/cic/cpl_paths.h b/cpl/src/cic/cpl_paths.h
+index 9a3ab27..08375bf 100644
+--- a/cpl/src/cic/cpl_paths.h
++++ b/cpl/src/cic/cpl_paths.h
+@@ -402,6 +402,7 @@ struct cpl_location {
+ #define CPL_ARROWS_ON CPL_DIR "/arrows.on" /* exists = the phone's turn arrows in the instrument cluster */
+ #define CPL_AA_ARROWS_OFF CPL_DIR "/aaarrows.off" /* exists = not from Android Auto (AAPlugin's libcicaa.so looks at both, too) */
+ #define CPL_STREET_ON CPL_DIR "/street.on" /* exists = the next street in F models, too */
++#define CPL_GAUGETEST_ON CPL_DIR "/gaugetest.on" /* for a test: a dial with made-up values at the first Connect after a start */
+ #define CPL_ARROWTEST_ON CPL_DIR "/arrowtest.on" /* for a test: two arrows without a route after each Connect */
+ 
+ /* The phone's route guidance (iAP2 0x5201 / 0x5202), cicplay_guidance(). type: the maneuver's kind as the phone numbers
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index 7d39273..25cbe28 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -4008,7 +4008,12 @@ static int hud_bmw() {
+ }
+ /* Once per Connect with CPLSET/arrowtest.on, when the channel is ready and nobody guides: a left arrow with "2" in frame 2 for
+  * 12 s, then a right arrow with "1" in frame 1. Which of them is seen tells which frame this cluster shows. */
+-enum { HUD_TEST_MS = 12000 };
++enum { HUD_TEST_MS = 12000, HUD_DEMO_MS = 34000 };
++static int g_hud_demo = -1;                        /* the dial instead of the arrows; once per start of the CIC. -1 not asked yet */
++static int hud_test_wanted() {
++    if (g_hud_demo < 0) g_hud_demo = file_exists(CPL_GAUGETEST_ON);
++    return g_hud_demo > 0 || file_exists(CPL_ARROWTEST_ON);
++}
+ static HudAreas g_hud_own, g_hud_frames[2];        /* the frame for the guidance; both as read */
+ static int g_hud_test = 0;                         /* 0 none, 1 to do, 2 on */
+ static long g_hud_test_at = 0;
+@@ -4173,7 +4178,19 @@ static void hud_tick(long now) {
+     if (want) g_hud_test = 0;                              /* the phone's guidance goes first */
+     if (g_hud_test == 1 && ((g_cp_busy && g_cp_busy()) || (aa = aah_alive()) != 0) && !hud_bmw() && hud_proxy()) { g_hud_test = 2; g_hud_test_at = now; g_hud_aa = aa; clog("cluster arrows: test starts"); }
+     if (g_hud_test == 1 && now - g_hud_test_at > 60000) { g_hud_test = 0; clog("cluster arrows: no test, the channel was not free for a minute"); }
+-    if (g_hud_test == 2) {
++    if (g_hud_test == 2 && g_hud_demo) {                   /* CPLSET/gaugetest.on: the dial with made-up values, up and down */
++        long t = now - g_hud_test_at;
++        if (t >= HUD_DEMO_MS) { g_hud_test = 0; g_hud_demo = 0; clog("cluster arrows: gauge test over"); }
++        else {
++            int v = (int)(t % 32000 / 1000);               /* 0 .. 31: tenths of a bar, one more every second */
++            if (v > 16) v = 32 - v;
++            if (g_hud_frames[0].area) use = &g_hud_frames[0];
++            want = 1; kind = HUD_GAUGE; deg = v * 100 / 16; g.type = 0; g.unit = 5;
++            g.distance[0] = (char)('0' + v / 10); g.distance[1] = '.'; g.distance[2] = (char)('0' + v % 10); g.distance[3] = 0;
++            copy_str(g.road, "Ladedruck Demo", sizeof g.road);
++            aa = g_hud_aa;
++        }
++    } else if (g_hud_test == 2) {
+         int frame = now - g_hud_test_at < HUD_TEST_MS ? (g_hud_frames[1].area ? 2 : 1) : now - g_hud_test_at < 2 * HUD_TEST_MS ? 1 : 0;
+         if (!frame) { g_hud_test = 0; clog("cluster arrows: test over"); if (g_hud_look == 2 && spawn(&hud_after_thread) != 0) clog("cluster arrows: state not read again"); }
+         else if (g_hud_frames[frame - 1].area) {
+@@ -4276,7 +4293,7 @@ static void hud_install(void* self) {
+     if (ok) { g_hud_vptr = (unsigned long)(vt + 2); g_hud_nav_vptr = (unsigned long)(nt + 2); }
+     g_hud_ok = ok; g_hud_logged = 0; g_hud_first_at = 0;
+     clog_val("cluster arrows ready", ok);
+-    g_hud_test = ok && file_exists(CPL_ARROWTEST_ON);
++    g_hud_test = ok && hud_test_wanted();
+     if (g_hud_look != 1) g_hud_street = file_exists(CPL_STREET_ON);
+     g_hud_test_at = mono_ms();
+     if (g_hud_own.area) g_hud_at = g_hud_own; else g_hud_own = g_hud_at;
+@@ -4293,7 +4310,7 @@ static void aah_cb(void* epoch, int, void* runnable) {
+     if (ok && !g_aah_installed) {                      /* once a session of Android Auto, as keys_install in CarPlay's */
+         g_aah_installed = 1;
+         if (!g_hud_ok) { clog("cluster arrows: for Android Auto"); hud_install(dlopen(0, 2)); }
+-        else g_hud_test = g_hud_test ? g_hud_test : file_exists(CPL_ARROWTEST_ON);
++        else g_hud_test = g_hud_test ? g_hud_test : hud_test_wanted();
+         g_hud_test_at = g_hud_test == 1 ? mono_ms() : g_hud_test_at;
+     }
+     if (ok) hud_tick(mono_ms());
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index 26841c8..b0a8f93 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -101,7 +101,8 @@ enum { HUD_X0 = 48, HUD_X1 = 124, HUD_Y0 = 37, HUD_Y1 = 107 };
+ enum { HUD_MAX_POLY = 14, HUD_MAX_CMD = 48, HUD_CMD_BYTES = 80 };
+ 
+ struct HudPoly { int n; short xy[16]; };
+-struct HudPicture { int n; HudPoly p[HUD_MAX_POLY]; };
++struct HudFit { int x, y, size; };                 /* x, y: twice the middle; size: the larger side */
++struct HudPicture { int n; HudPoly p[HUD_MAX_POLY]; HudFit box; };   /* box: always this part of the picture; size 0: what is drawn */
+ struct HudCmd { unsigned short fkt; unsigned char len; unsigned char b[HUD_CMD_BYTES]; };
+ struct HudQueue { int at, n; HudCmd c[HUD_MAX_CMD]; };
+ 
+@@ -138,13 +139,17 @@ static unsigned hud_fnv(const unsigned char* p, unsigned n) {
+ static int hud_code_in(unsigned long at, unsigned bytes, unsigned long lo, unsigned long hi) {
+     return lo && hi > lo && !(at & 1UL) && at >= lo && at < hi && bytes <= hi - at;
+ }
+-/* 1024 * sin, every 15 degrees */
+-static int hud_sin(int deg) {
++/* 1024 * sin: a table of every 15 degrees, straight lines between them */
++static int hud_sin15(int i) {
+     static const short q[7] = {0, 265, 512, 724, 887, 989, 1024};
++    int k = i % 12, s = k <= 6 ? q[k] : q[12 - k];
++    return i % 24 < 12 ? s : -s;
++}
++static int hud_sin(int deg) {
+     while (deg < 0) deg += 360;
+     deg %= 360;
+-    int i = deg / 15 % 12, s = i <= 6 ? q[i] : q[12 - i];
+-    return deg < 180 ? s : -s;
++    int i = deg / 15, part = deg % 15;
++    return (hud_sin15(i) * (15 - part) + hud_sin15(i + 1) * part) / 15;
+ }
+ static int hud_cos(int deg) { return hud_sin(deg + 90); }
+ static int hud_div(int v) { return v >= 0 ? (v + 512) / 1024 : -((-v + 512) / 1024); }
+@@ -181,7 +186,8 @@ static void hud_poly(HudPicture* d, int n, const short* xy) {
+     p->n = n < 8 ? n : 8;
+ }
+ enum { HUD_NOTHING, HUD_TURN, HUD_U_LEFT, HUD_U_RIGHT, HUD_ROUND, HUD_ARRIVE,
+-       HUD_FORK, HUD_EXIT, HUD_MERGE, HUD_ARRIVE_SIDE, HUD_FERRY, HUD_KINDS };
++       HUD_FORK, HUD_EXIT, HUD_MERGE, HUD_ARRIVE_SIDE, HUD_FERRY, HUD_KINDS,
++       HUD_GAUGE /* no maneuver: a dial, see hud_gauge */ };
+ /* What to draw for the phone's maneuver kind (iAP2 0x5202 parameter 3); *deg: the turn, clockwise from straight on.
+  *
+  * The kind decides the picture and its side, as on the phone's own display. The angle of the way out (parameter 11) is the
+@@ -238,10 +244,28 @@ static int hud_kind(int type, int has_angle, int angle, int left_hand, int* deg)
+     *deg = k == HUD_U_LEFT || k == HUD_U_RIGHT || k == HUD_ARRIVE || k == HUD_FERRY || k == HUD_NOTHING ? 0 : a;
+     return k;
+ }
++/* A dial filled to percent: lit segments, a needle, its hub. The drawing is by isaacrivas10 (gauge() in car/tools/hudscene.py
++ * of isaacrivas10/bmw-cic-emulator), who allowed its use here under the GPL-3.0 (23 Dec 2026). */
++static void hud_gauge(HudPicture* d, int percent) {
++    const int cx = 63, cy = 74, lo = -110, all = 220, segments = 8;
++    if (percent < 0) percent = 0;
++    if (percent > 100) percent = 100;
++    for (int i = 0; i < (percent * segments + 50) / 100; ++i) {
++        HudPoly* p = hud_add(d);
++        int a = lo + all * i / segments + 3, b = lo + all * (i + 1) / segments - 3;
++        hud_pt(p, cx, cy, a, 44, 0); hud_pt(p, cx, cy, a, 60, 0); hud_pt(p, cx, cy, b, 60, 0); hud_pt(p, cx, cy, b, 44, 0);
++    }
++    int at = lo + all * percent / 100;
++    HudPoly* p = hud_add(d);
++    hud_pt(p, cx, cy, at - 90, 5, 0); hud_pt(p, cx, cy, at, 39, 0); hud_pt(p, cx, cy, at + 90, 5, 0);
++    hud_dot(d, cx, cy, 7);
++    d->box.x = 2 * cx; d->box.y = 14 + 95; d->box.size = 120;      /* the whole dial, so that it stays where it is */
++}
+ static void hud_draw(HudPicture* d, int kind, int deg) {
+     const int cx = 86, s = deg < 0 ? -1 : 1;
+-    d->n = 0;
+-    if (kind == HUD_TURN && !deg) { hud_bar(d, cx, 107, 0, 0, 48, 6); hud_head(d, cx, 107, 0, 46, 70, 16); }
++    d->n = 0; d->box.size = 0;
++    if (kind == HUD_GAUGE) hud_gauge(d, deg);
++    else if (kind == HUD_TURN && !deg) { hud_bar(d, cx, 107, 0, 0, 48, 6); hud_head(d, cx, 107, 0, 46, 70, 16); }
+     else if (kind == HUD_TURN) {
+         int sharp = deg > 90 || deg < -90, cy = sharp ? 56 : 70;
+         hud_bar(d, cx, 107, 0, 0, 107 - cy, 6); hud_dot(d, cx, cy, 6);
+@@ -436,8 +460,8 @@ static void hud_end(HudQueue* q) {
+ }
+ /* Draws into the buffer that is not shown, then shows it. Returns the buffer shown. */
+ /* The picture moved to the middle of its square, and made smaller if it is larger than that. */
+-struct HudFit { int x, y, size; };                 /* x, y: twice the middle; size: the larger side */
+ static HudFit hud_fit_of(const HudPicture* d) {
++    if (d->box.size) return d->box;
+     int lo[2] = {9999, 9999}, hi[2] = {-9999, -9999};
+     for (int i = 0; i < d->n; ++i)
+         for (int k = 0; k < 2 * d->p[i].n; ++k) {
+@@ -480,5 +504,5 @@ static void hud_distance(char* to, const char* from) {
+     while (n && to[n - 1] == '.') --n;
+     to[n] = 0;
+ }
+-static const char* hud_unit(int u) { static const char* const t[5] = {"km", "mi", "m", "yd", "ft"}; return u >= 0 && u < 5 ? t[u] : ""; }
++static const char* hud_unit(int u) { static const char* const t[6] = {"km", "mi", "m", "yd", "ft", "bar"}; return u >= 0 && u < 6 ? t[u] : ""; }
+ #endif
+-- 
+2.43.0
+

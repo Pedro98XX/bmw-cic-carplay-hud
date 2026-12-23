@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 07:45:48 +0100
+Subject: [PATCH] Guidance for the head-up display: what Google Maps and Waze
+ really send (found by seriyodessit in an E61)
+
+---
+ src/libcicaa/aa_nav.h | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/src/libcicaa/aa_nav.h b/src/libcicaa/aa_nav.h
+index 8725cdd..71b7090 100644
+--- a/src/libcicaa/aa_nav.h
++++ b/src/libcicaa/aa_nav.h
+@@ -8,6 +8,9 @@
+  *   0x8007 position          {1 step distance {1 distance {1 meters, 2 text, 3 unit}}}
+  *   0x8004 next turn         {1 road, 2 side, 3 event, 5 exit number, 6 exit angle}      older phones
+  *   0x8005 distance to it    {1 meters, 3 distance in 1/1000 of the unit, 4 unit}         older phones
++ * What the phones really send (Google Maps and Waze, still the older pair): the distance comes up to two seconds after its
++ * turn; at a roundabout the side is the way round it, not the exit's side; a "straight on" can carry an angle that says
++ * otherwise. Found by seriyodessit in an E61 (bmw-cic-androidauto, docs/HUD.md and docs/HUD-0947B.md, 23 Dec 2026).
+  * Street names are never logged. */
+ #include "aa_nav_shm.h"
+ 
+@@ -169,11 +172,12 @@ static void nav_end(void)
+ /* Older phones: event and side -> the newer maneuver numbers. */
+ static int nav_old_type(int event, int side)
+ {
+-    static const unsigned char left[20]  = {0, 1, 2, 5, 7, 9, 11, 15, 23, 25, 27, 45, 46, 34, 36, 0, 37, 38, 0, 39};
++    static const unsigned char left[20]  = {0, 1, 2, 5, 7, 9, 11, 15, 23, 25, 27, 43, 44, 32, 36, 0, 37, 38, 0, 39};   /* round it clockwise */
+     static const unsigned char right[20] = {0, 1, 2, 6, 8, 10, 12, 16, 24, 26, 28, 45, 46, 34, 36, 0, 37, 38, 0, 39};
+     if (event < 0 || event > 19) return 0;
+     if (side == 1) return left[event];
+     if (side == 2) return right[event];
++    if (event >= 11 && event <= 13) return right[event];
+     return left[event] == right[event] ? left[event] : event == 10 ? 29 : 0;
+ }
+ 
+@@ -209,15 +213,23 @@ static void nav_dispatch(aa_t *a, int id, const unsigned char *b, size_t n)
+             g->unit = nav_int(p, pn, 3, 1, 7, 0);
+         }
+         break;
+-    case NAV_TURN:
++    case NAV_TURN: {
++        int type = g->type, exit = g->exit_number, angle = g->angle;
++        char road[sizeof g->road];
+         if (g_nav.new_style) return;              /* the same twice: the newer one counts */
++        memcpy(road, g->road, sizeof road);
+         g->type = nav_old_type(nav_int(b, n, 3, 0, 255, 0), nav_int(b, n, 2, 0, 255, 0));
+         g->exit_number = nav_int(b, n, 5, 1, 19, 0);
+         g->angle = nav_int(b, n, 6, 1, 360, 0);
+         g->has_angle = g->angle != 0;
+         nav_text(b, n, 1, g->road, sizeof g->road);
++        if ((g->type == 2 || g->type == 36) && g->has_angle && g->angle != 180) g->type = 0;      /* contradicts itself: no arrow */
++        if (g->type != type || g->exit_number != exit || g->angle != angle || strcmp(g->road, road)) {
++            g->meters = -1; g->distance[0] = 0;   /* another turn: the old distance is not its */
++        }
+         if (!g->status) g->status = 1;
+         break;
++    }
+     case NAV_TURN_DISTANCE: {
+         int e3;
+         if (g_nav.new_style) return;
+-- 
+2.43.0
+

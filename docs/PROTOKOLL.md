@@ -67,3 +67,16 @@ eigenen Sendeprogrammen im Auto nachmachen.
 Apple Maps liefert über iAP2 die Nachrichten `0x5201` (Zustand, Entfernung, nächstes Manöver) und `0x5202` (Manöver mit
 Art, Straße und Winkel). In den Aufzeichnungen kam `0x5201` etwa einmal pro Sekunde, auch im Stand. Die längste Pause
 während einer Führung war 4 Sekunden.
+
+## Daten vom Android-Handy (v1.2)
+
+Google Maps und Waze senden auf dem Kanal für die Navigation den Status (`0x8003`), die nächste Abbiegung (`0x8004`) und danach
+die Entfernung dazu (`0x8005`). Aus Protokollen eines E61, gefunden von
+[seriyodessit](https://github.com/seriyodessit/bmw-cic-androidauto):
+
+- Die Entfernung kommt bis zu 2 Sekunden nach der neuen Abbiegung. So lange zeigen wir keine, statt der alten.
+- Im Kreisverkehr nennt die Seite die Fahrtrichtung im Kreis, nicht die Seite der Ausfahrt.
+- „Geradeaus“ mit einem anderen Winkel widerspricht sich, dafür gibt es keinen Pfeil.
+- Waze kann bis zu einer Minute schweigen.
+
+`libcicaa.so` legt die Daten in den gemeinsamen Speicher `/cicaa_nav`, `libcicplay.so` liest sie dort und zeichnet.

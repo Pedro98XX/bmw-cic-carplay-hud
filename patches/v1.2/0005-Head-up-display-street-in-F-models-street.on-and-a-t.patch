@@ -1,0 +1,452 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 06:11:02 +0100
+Subject: [PATCH] Head-up display: street in F models (street.on), and a tool
+ that finds the addresses for other builds
+
+---
+ cpl/src/cic/cpl_paths.h    |   1 +
+ cpl/src/plugin/cpl_hmi.cpp |  19 +--
+ cpl/src/plugin/hud_arrow.h |  32 +++--
+ cpl/tools/hud_profile.py   | 252 +++++++++++++++++++++++++++++++++++++
+ 4 files changed, 286 insertions(+), 18 deletions(-)
+ create mode 100644 cpl/tools/hud_profile.py
+
+diff --git a/cpl/src/cic/cpl_paths.h b/cpl/src/cic/cpl_paths.h
+index c98dbc8..9a3ab27 100644
+--- a/cpl/src/cic/cpl_paths.h
++++ b/cpl/src/cic/cpl_paths.h
+@@ -401,6 +401,7 @@ struct cpl_location {
+ };
+ #define CPL_ARROWS_ON CPL_DIR "/arrows.on" /* exists = the phone's turn arrows in the instrument cluster */
+ #define CPL_AA_ARROWS_OFF CPL_DIR "/aaarrows.off" /* exists = not from Android Auto (AAPlugin's libcicaa.so looks at both, too) */
++#define CPL_STREET_ON CPL_DIR "/street.on" /* exists = the next street in F models, too */
+ #define CPL_ARROWTEST_ON CPL_DIR "/arrowtest.on" /* for a test: two arrows without a route after each Connect */
+ 
+ /* The phone's route guidance (iAP2 0x5201 / 0x5202), cicplay_guidance(). type: the maneuver's kind as the phone numbers
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index b590d24..7d39273 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -3887,10 +3887,10 @@ static const HudCode kHudCode1121A[] = {
+     {0x08d0703cUL, 0x52, 0xd9eec5fau},
+     {0x08d07098UL, 0x90, 0x0e9fcb70u},
+ };
+-struct HudBuild { const char* name; const HudCode* code; unsigned long unknown; };   /* unknown: vtable entry 11 */
++struct HudBuild { const char* name; const HudCode* code; unsigned long unknown; HudNav nav; };   /* unknown: vtable entry 11. A new build: tools/hud_profile.py */
+ static const HudBuild kHudBuilds[] = {
+-    {"B1107-501-1123B", kHudCode1123B, 0x08d0c960UL},
+-    {"B1107-501-1121A", kHudCode1121A, 0x08d0c93cUL},
++    {"B1107-501-1123B", kHudCode1123B, 0x08d0c960UL, kHudNav1107},
++    {"B1107-501-1121A", kHudCode1121A, 0x08d0c93cUL, kHudNav1107},
+ };
+ static const HudCode* g_hud_code = kHudCode1123B;
+ enum { HUD_PROXY_FN = 1736, HUD_NAV_ACTIVE = 5312, HUD_PER_TICK = 14 };
+@@ -4078,7 +4078,7 @@ static void hud_state_log(const char* when, const unsigned char* o) {
+ }
+ static void* hud_look_thread(void*) {
+     static unsigned char block[16384], o[HUDR_BYTES];
+-    static const unsigned char code[8] = {0x86, 0x2f, 0x53, 0x68, 0x96, 0x2f, 0x63, 0x69};   /* at 0x089cda2c: this program, this build */
++    static const unsigned char code[8] = {0x86, 0x2f, 0x53, 0x68, 0x96, 0x2f, 0x63, 0x69};   /* at g_hud_nav->code: this program, this build */
+     int fd = -1, found = 0; long t0 = mono_ms(); unsigned long read_kb = 0;
+     if (g_hud_nav_pid) {
+         fd = hud_open_as(g_hud_nav_pid);
+@@ -4089,7 +4089,7 @@ static void* hud_look_thread(void*) {
+         unsigned char c[8];
+         int f = hud_open_as(pid);
+         if (f < 0) continue;
+-        int same = hud_peek(f, 0x089cda2cUL, c, 8) == 8;
++        int same = hud_peek(f, g_hud_nav->code, c, 8) == 8;
+         for (int i = 0; i < 8; ++i) same &= c[i] == code[i];
+         if (same) { fd = f; g_hud_nav_pid = pid; } else close(f);
+     }
+@@ -4097,7 +4097,7 @@ static void* hud_look_thread(void*) {
+         int n = hud_peek(fd, at, block, sizeof block);
+         if (n < 4) { at += 4096; continue; }                   /* nothing there */
+         for (int i = 0; i + 4 <= n && !found; i += 4)
+-            if (hud_word(block + i) == HUDR_VPTR && hud_peek(fd, at + i, o, sizeof o) == (int)sizeof o && hud_is_renderer(o)) {
++            if (hud_word(block + i) == g_hud_nav->vptr && hud_peek(fd, at + i, o, sizeof o) == (int)sizeof o && hud_is_renderer(o)) {
+                 found = 1; g_hud_nav_at = at + i;
+             }
+         at += n & ~3; read_kb += n >> 10;
+@@ -4112,8 +4112,8 @@ static void* hud_look_thread(void*) {
+     if (own) g_hud_at = g_hud_frames[frame - 1];
+     else { g_hud_ok = 0; clog("cluster arrows: off, the cluster's areas were not found in BMW's navigation"); }
+     unsigned char mid[8] = {0}, size[8] = {0};
+-    int middle = fd >= 0 && hud_peek(fd, HUDD_MIDDLE, mid, 8) == 8 && hud_middle_from(mid, &g_hud_at);
+-    if (fd >= 0 && hud_peek(fd, HUDD_SIZE, size, 8) == 8 && middle && own &&
++    int middle = fd >= 0 && hud_peek(fd, g_hud_nav->middle, mid, 8) == 8 && hud_middle_from(mid, &g_hud_at);
++    if (fd >= 0 && hud_peek(fd, g_hud_nav->size, size, 8) == 8 && middle && own &&
+         (o[HUDR_KIND] == 2 || (hud_word(size) == 126 && hud_word(size + 4) == 126))) hud_square_from(size, &g_hud_at);   /* E60's head-up display: kind 1 */
+     for (int i = 0; i < 2; ++i) { g_hud_frames[i].cx = g_hud_at.cx; g_hud_frames[i].cy = g_hud_at.cy; g_hud_frames[i].half = g_hud_at.half; }
+     g_hud_own = g_hud_at;
+@@ -4268,7 +4268,7 @@ static void hud_install(void* self) {
+         ok = vt && nt && gt && lo && hi > lo && (g_hud_slot || vt[11] == kHudBuilds[b].unknown) && (g_hud_gate_slot || gt[18] == c[9].at);
+         for (unsigned i = 0; ok && i < IBA_N(kHudCode1123B); ++i)
+             ok = hud_code_in(c[i].at, c[i].bytes, lo, hi) && hud_fnv((const unsigned char*)c[i].at, c[i].bytes) == c[i].fnv;
+-        if (ok) { g_hud_code = c; clog("cluster arrows: code of"); clog(kHudBuilds[b].name); }
++        if (ok) { g_hud_code = c; g_hud_nav = &kHudBuilds[b].nav; clog("cluster arrows: code of"); clog(kHudBuilds[b].name); }
+     }
+     ok = ok && hud_code_in(iba_a(0x08d1ae64UL), 4, lo, hi);
+     if (ok && !g_hud_slot) { g_hud_orig = vt[11]; g_hud_slot = vt + 11; *g_hud_slot = (unsigned long)&cpl_hud_unknown; }
+@@ -4277,6 +4277,7 @@ static void hud_install(void* self) {
+     g_hud_ok = ok; g_hud_logged = 0; g_hud_first_at = 0;
+     clog_val("cluster arrows ready", ok);
+     g_hud_test = ok && file_exists(CPL_ARROWTEST_ON);
++    if (g_hud_look != 1) g_hud_street = file_exists(CPL_STREET_ON);
+     g_hud_test_at = mono_ms();
+     if (g_hud_own.area) g_hud_at = g_hud_own; else g_hud_own = g_hud_at;
+     if (ok && g_hud_look != 1) { g_hud_look = 1; if (spawn(&hud_look_thread) != 0) g_hud_look = 2; }
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index d1c0d99..26841c8 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -18,7 +18,7 @@
+  * guidance (setRouteGuideState, 0x089ca224: the arrow areas' visibility, then 20E from frame 1 to frame 2) and the first one,
+  * which has the next street too, only close to a turn, or always if so coded; it draws each arrow into both. other: the
+  * frame that is not used, 0 if there is only one. cx, cy: the picture's middle. */
+-struct HudAreas { unsigned char area, dist, unit, a, b, colour; short cx, cy; unsigned char other, half, road; };   /* road: the next street, 0 if none */
++struct HudAreas { unsigned char area, dist, unit, a, b, colour; short cx, cy; unsigned char other, half, road, wide; };   /* road: the next street, 0 if none; wide: one line of 21 letters, else two of 13 */
+ static HudAreas g_hud_at = {1, 13, 14, 4, 5, 2, 59, 42, 0, 38, 0};
+ #define HUD_AREA g_hud_at.area
+ #define HUD_DIST g_hud_at.dist
+@@ -26,14 +26,19 @@ static HudAreas g_hud_at = {1, 13, 14, 4, 5, 2, 59, 42, 0, 38, 0};
+ #define HUD_ROAD g_hud_at.road
+ #define HUD_BUF_A g_hud_at.a
+ #define HUD_BUF_B g_hud_at.b
+-/* BMW's renderer object (CPRgsHUDRenderer in CicHighEceUsaSecond B1107-501-1123B), found by its three vtable pointers. */
+-enum { HUDR_BYTES = 3684, HUDR_VPTR = 0x09ad6238, HUDR_VPTR24 = 0x09ad63ec, HUDR_VPTR76 = 0x09ad6418,
++/* Where things are in BMW's navigation (CicHighEceUsaSecond), which is another program in every CIC software: eight bytes of
++ * its code to know it by, the three vtable pointers of its renderer object (CPRgsHUDRenderer), and two values of its drawer
++ * (CPHUDRGSDrawer): the middle and the display's size. tools/hud_profile.py finds them in a build's files. */
++struct HudNav { unsigned long code, vptr, vptr24, vptr76, middle, size; };
++static const HudNav kHudNav1107 = {0x089cda2cUL, 0x09ad6238UL, 0x09ad63ecUL, 0x09ad6418UL, 0x09febbd4UL, 0x09febc10UL};   /* B1107-501-1123B and -1121A */
++static const HudNav* g_hud_nav = &kHudNav1107;
++enum { HUDR_BYTES = 3684,
+        HUDR_KIND = 2948, HUDR_FRAME = 2988, HUDR_ROAD = 2992, HUDR_DIST = 2996, HUDR_UNIT = 3000, HUDR_ICON1 = 3004, HUDR_ICON2 = 3008,
+        HUDR_FRAME2 = 3032, HUDR_DIST2 = 3036, HUDR_UNIT2 = 3040, HUDR_ICON2_1 = 3044, HUDR_ICON2_2 = 3048,
+        HUDR_TIMING = 3680 /* 2: coded to stay in frame 1 */ };
+ static unsigned hud_word(const unsigned char* p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+ static int hud_is_renderer(const unsigned char* o) {
+-    return hud_word(o) == HUDR_VPTR && hud_word(o + 24) == HUDR_VPTR24 && hud_word(o + 76) == HUDR_VPTR76;
++    return hud_word(o) == g_hud_nav->vptr && hud_word(o + 24) == g_hud_nav->vptr24 && hud_word(o + 76) == g_hud_nav->vptr76;
+ }
+ /* How that navigation reaches the terminal: renderer +2824 its device, there +1932 the SetVisibility function (number at +24),
+  * there +172 the connection: +16 the block, +84 its instance, +18 the device's address (0x7fff: none yet). */
+@@ -48,7 +53,6 @@ static int hud_address_from(const unsigned char* c, HudAddress* to) {
+ }
+ /* BMW's drawer (CPHUDRGSDrawer, a static object): the middle its arrows are drawn around, from the display's size (226 x 160
+  * at the start: 59, 42). A point of BMW's arrow is the middle plus half its shape's coordinates. */
+-enum { HUDD_MIDDLE = 0x09feb9a8 + 556, HUDD_SIZE = 0x09feb9a8 + 616 };
+ static int hud_middle_from(const unsigned char* m, HudAreas* to) {
+     unsigned x = hud_word(m), y = hud_word(m + 4);
+     if (x < 16 || x > 400 || y < 16 || y > 400) return 0;
+@@ -67,8 +71,16 @@ static int hud_square_from(const unsigned char* size, HudAreas* to) {
+     to->half = (unsigned char)((w < h ? w : h) / 4);
+     return 1;
+ }
++/* BMW's navigation makes the same areas in both kinds of car: frame 1 with the next street, the distance, the arrow (and in
++ * kind 2 the unit), and in kind 2 (F models, "L6 Kombi HUD") a frame 2 without the street. 1: CPLSET/street.on, the street in
++ * kind 2, too, so the guidance stays in frame 1 there. Off, because the clusters differ: a 6WA has no place for a street. */
++static int g_hud_street = 0;
+ /* Which frame BMW starts a guidance in: 2 or 1. */
+-static int hud_frame_of(const unsigned char* o) { return o[HUDR_KIND] == 2 && o[HUDR_TIMING] != 2 ? 2 : 1; }
++static int hud_frame_of(const unsigned char* o) {
++    unsigned road = hud_word(o + HUDR_ROAD);
++    if (g_hud_street && road && road < 256) return 1;
++    return o[HUDR_KIND] == 2 && o[HUDR_TIMING] != 2 ? 2 : 1;
++}
+ /* 1: *to has the cluster's own numbers for that frame; 0: BMW's navigation has none (then *to is untouched). */
+ static int hud_areas_from(const unsigned char* o, int frame, HudAreas* to) {
+     static const short at[2][5] = {{HUDR_FRAME, HUDR_DIST, HUDR_UNIT, HUDR_ICON1, HUDR_ICON2},
+@@ -80,7 +92,8 @@ static int hud_areas_from(const unsigned char* o, int frame, HudAreas* to) {
+     to->dist = (unsigned char)(v[1] < 256 ? v[1] : 0); to->unit = (unsigned char)(v[2] < 256 ? v[2] : 0);
+     to->other = (unsigned char)(o[HUDR_KIND] == 2 && other < 256 && other != v[0] ? other : 0);
+     unsigned road = frame == 2 ? 0 : hud_word(o + HUDR_ROAD);
+-    to->road = (unsigned char)(o[HUDR_KIND] == 1 && road < 256 ? road : 0);     /* tried with the E60's head-up display only */
++    to->road = (unsigned char)((o[HUDR_KIND] == 1 || g_hud_street) && road < 256 ? road : 0);     /* tried with the E60's head-up display only */
++    to->wide = o[HUDR_KIND] == 2;
+     to->colour = o[HUDR_KIND] == 2 ? 4 : 2;        /* with a head-up display BMW draws in 4, else in 2 */
+     return 1;
+ }
+@@ -291,7 +304,7 @@ static void hud_text(HudQueue* q, unsigned area, const char* s) {
+  * Two lines. The HUD goes on to the second one at a space only; what is too wide for a line is cut at its edge (seen in an
+  * E60, 22 Dec 2026: of a word with 14 letters the last one was missing). So the name is laid out here, with widths near
+  * those of that font: a long word is parted with a hyphen, "STRASSE" becomes "STR." if it does not fit otherwise. */
+-enum { HUD_LINE = 9055, HUD_ROAD_MAX = 36 };       /* a line's width in 1/1000 of the letters' size; characters in all */
++enum { HUD_LINE_NARROW = 9055, HUD_LINE_WIDE = 14600, HUD_ROAD_MAX = 36 };       /* a line's width in 1/1000 of the letters' size; characters in all */
+ static int hud_width(unsigned c) {
+     static const short up[26] = {722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611};
+     if (c >= 'A' && c <= 'Z') return up[c - 'A'];
+@@ -323,8 +336,9 @@ static int hud_is_street(const unsigned short* w, int n) {
+     return 1;
+ }
+ /* shorten: STR.; part: also a word that would fit on the second line. in: capitals; out: at most HUD_ROAD_MAX characters in at most two lines. Returns their number; *cut: something is missing. */
++#define HUD_LINE (g_hud_at.wide ? HUD_LINE_WIDE : HUD_LINE_NARROW)
+ static int hud_lay(const unsigned short* in, int n, int shorten, int part, unsigned short* out, int* cut) {
+-    int o = 0, line = 0, used = 0, i = 0, joined = 0;
++    int o = 0, line = g_hud_at.wide, used = 0, i = 0, joined = 0;
+     *cut = 0;
+     while (i < n) {
+         while (i < n && in[i] == ' ') { ++i; joined = 0; }
+diff --git a/cpl/tools/hud_profile.py b/cpl/tools/hud_profile.py
+new file mode 100644
+index 0000000..7b78139
+--- /dev/null
++++ b/cpl/tools/hud_profile.py
+@@ -0,0 +1,252 @@
++#!/usr/bin/env python3
++"""Does the head-up display part know this CIC software, and if not, where is everything in it?
++
++  hud_profile.py HmiMain CicHighEceUsaSecond
++
++Both files come from your own car (cpl/tools/extract_fs0.py of bmw-cic-mmi, "Extract FS0" in the install menu).
++They stay on your PC: this tool only prints addresses and check sums. Send its output, never the files.
++
++HmiMain: the 12 functions the plugin calls or wraps have to be there with the same code as in B1107-501-1121A. Words of
++the code that only hold addresses are left out of the comparison where there are any.
++CicHighEceUsaSecond (BMW's navigation): the class that draws into the display is found by the shape of its three vtables,
++and the members the plugin reads by the code that uses them. If one of these differs, nothing is printed for the plugin.
++"""
++import re
++import struct
++import sys
++
++BAD = []
++
++
++def fnv(b):
++    h = 2166136261
++    for x in b:
++        h = ((h ^ x) * 16777619) & 0xffffffff
++    return h
++
++
++class Elf:
++    def __init__(self, path):
++        d = self.d = open(path, 'rb').read()
++        if d[:6] != b'\x7fELF\x01\x01' or struct.unpack_from('<H', d, 18)[0] != 42:
++            sys.exit(f'{path}: not a program for the CIC (32-bit SH ELF expected)')
++        off, = struct.unpack_from('<I', d, 28)
++        size, n = struct.unpack_from('<HH', d, 42)
++        self.load, self.dyn = [], {}
++        for i in range(n):
++            t, o, va, _, fs, _, fl, _ = struct.unpack_from('<8I', d, off + i * size)
++            if t == 1:
++                if o + fs > len(d):
++                    sys.exit(f'{path}: cut off ({len(d)} bytes, {o + fs} needed)')
++                self.load.append((va, o, fs, fl))
++            elif t == 2:
++                for k in range(o, o + fs, 8):
++                    tag, v = struct.unpack_from('<iI', d, k)
++                    if not tag:
++                        break
++                    self.dyn[tag] = v
++        self.text = next(x for x in self.load if x[3] & 1)
++
++    def off(self, va, n=1):
++        for a, o, s, _ in self.load:
++            if a <= va and va + n <= a + s:
++                return o + va - a
++
++    def va(self, off):
++        for a, o, s, _ in self.load:
++            if o <= off < o + s:
++                return a + off - o
++
++    def u32(self, va):
++        o = self.off(va, 4)
++        return None if o is None else struct.unpack_from('<I', self.d, o)[0]
++
++    def get(self, va, n):
++        o = self.off(va, n)
++        return None if o is None else self.d[o:o + n]
++
++    def find(self, b, align=1, text=False):
++        a, e = (self.text[1], self.text[1] + self.text[2]) if text else (0, len(self.d))
++        while True:
++            a = self.d.find(b, a, e)
++            if a < 0:
++                return
++            v = self.va(a)
++            if v is not None and v % align == 0:
++                yield v
++            a += 1
++
++    def symbol(self, name):
++        n = self.u32(self.dyn[4] + 4)                      # DT_HASH: as many symbols as chains
++        for i in range(n):
++            s = self.dyn[6] + 16 * i
++            o = self.off(self.dyn[5] + self.u32(s))
++            if self.d.startswith(name.encode() + b'\0', o):
++                return self.u32(s + 4)
++
++
++# lead bytes, length, check sum; of B1107-501-1121A
++CODE = [
++    ('proxy of the display', 0x3a, 0xf3ddadc0, 'c62fe62f224f0dc7'),
++    ('message: make', 0x2a, 0x8bc69e75, None),
++    ('message: address', 0xc2, 0xa4112d55, None),
++    ('message: add 16 bits', 0x20, 0x86584b49, None),
++    ('message: add 8 bits', 0x20, 0x16478591, None),
++    ('message: send', 0xa6, 0xe98ef3e2, None),
++    ('message: end', 0x14, 0xed2848d2, None),
++    ('a message comes in', 0xe8, 0xed3900e7, None),
++    ('proxy of the navigation', 0x3a, 0xc10c1b1e, None),
++    ('to the gateway', 0x3ac, None, None),
++    ('gateway channel: open?', 0x52, 0xd9eec5fa, None),
++    ('gateway channel: write', 0x90, 0x0e9fcb70, None),
++]
++LEADS = [bytes.fromhex(x) for x in 'c62fe62f224f0dc7 862f962fc62fe62f 862f962fa62fc62f c62fe62f224f06c7 c62fe62f224f07c7 862f962fc62fe62f e62f224ff36e03d1 862f962fa62fb62f c62fe62f224f0dc7 862f962fa62fb62f 862fc62fe62f224f 862f962fa62fb62f'.split()]
++GATE_MASKED, GATE_POOL = 0xa5b4a0db, (0x1d8, 0x220)            # its address words
++GATE_CALLS = ((0x86, 0x1ec, 10), (0x366, 0x3e0, 11))      # bsrf at, its word at, calls number
++UNKNOWN_BYTES, UNKNOWN_SUM = 0x7e, 0x5b1e511b
++# BMW's navigation: text the function logs, bytes of its code before the pool, check sum with the pool words left out
++MEMBERS = [
++    ('setVisibilityTopFrame %d', 148, 148, 0xcb00ffa5),
++    ('setVisibilityTopFrame2 %d', 152, 152, 0x0e3f19fc),
++    ('setVisibilityComingInfo %d', 116, 116, 0x7a203cc3),
++    ('setVisibilityDistance %d', 116, 116, 0xcc87972c),
++    ('setVisibilityDistance2 %d', 120, 120, 0x934ea1e4),
++    ('setVisibilityGuideIcon %d', 116, 116, 0x71b03bdc),
++    ('setVisibilityGuideIcon2 %d', 116, 116, 0xcf3db477),
++    ('setVisibilityGuideIcon2_1 %d', 120, 120, 0xdee58564),
++    ('setVisibilityGuideIcon2_2 %d', 120, 120, 0xa32d41c0),
++    ('setVisibilityUnit %d', 128, 128, 0xc79648bb),
++    ('setVisibilityUnit2 %d', 128, 128, 0xa8c43a72),
++]
++NAV_CODE, NAV_BYTES, NAV_SUM = bytes.fromhex('862f5368962f6369'), 0x48, 0xed6795dc
++
++
++def literal_words(code):
++    """Offsets of the 4-byte words that mov.l @(disp,pc) in this code reads."""
++    r = set()
++    for i in range(0, len(code) - 1, 2):
++        w = code[i] | code[i + 1] << 8
++        if w >> 12 == 13:
++            r.add((i & ~3) + 4 + 4 * (w & 255))
++    return r
++
++
++def masked_sum(code):
++    """Check sum of the code; words read as 4-byte literals and mova/bsr distances do not count."""
++    b = bytearray(code)
++    for o in literal_words(code):
++        if o + 4 <= len(b):
++            b[o:o + 4] = bytes(4)
++    return fnv(b)
++
++
++def hmimain(e):
++    at = [None] * 12
++    for i, (what, n, want, _) in enumerate(CODE):
++        hits = []
++        for v in e.find(LEADS[i], 4, True):
++            b = e.get(v, n)
++            if not b:
++                continue
++            if i == 9:
++                b = b[:GATE_POOL[0]] + b[GATE_POOL[1]:]
++                ok = fnv(b) == GATE_MASKED
++            else:
++                ok = fnv(b) == want
++            if ok and i == 0:                              # one such function for every block: this is the one for 0x82
++                ok = e.get(v + 0x3a, 2) == b'\x82\0'
++            if ok:
++                hits.append(v)
++        if len(hits) > 1 and i in (3, 4) and at[1]:        # the same code twice; ours comes first, at the same distance
++            hits = [v for v in hits if at[1] - v == (0x980, 0xad0)[i - 3]]
++        if len(hits) == 1:
++            at[i] = hits[0]
++        else:
++            BAD.append(f'HmiMain: "{what}" found {len(hits)} times')
++    if at[9]:
++        for bsrf, word, i in GATE_CALLS:
++            to = (at[9] + bsrf + 4 + e.u32(at[9] + word)) & 0xffffffff
++            if at[i] != to:
++                BAD.append(f'HmiMain: the gateway calls 0x{to:08x} for "{CODE[i][0]}"')
++    vt, gt = e.symbol('_ZTV16CPxyHUD_Terminal'), e.symbol('_ZTV14CSvcPlatformHB')
++    unknown = e.u32(vt + 44) if vt else None
++    if not vt or not gt or not e.symbol('_ZTVN14CPxyNavigation18CRG_GuidanceActiveE'):
++        BAD.append('HmiMain: a class of the display, the gateway or the guidance is missing')
++    elif e.u32(gt + 72) != at[9]:
++        BAD.append('HmiMain: the gateway function is not the one in its class')
++    if unknown and masked_sum(e.get(unknown, UNKNOWN_BYTES) or b'') != UNKNOWN_SUM:
++        BAD.append('HmiMain: the entry for unknown answers is different')
++    return at, unknown
++
++
++def navigation(e):
++    lo, hi = e.text[0], e.text[0] + e.text[2]
++    d, o0, n = e.d, e.text[1], e.text[2] // 4
++    w = memoryview(d)[o0:o0 + 4 * n].cast('I')
++    trip = set()
++    for i in range(n - 2):
++        a, b, c = w[i], w[i + 1], w[i + 2]
++        if lo + 8 <= a < b < c < hi and c - a < 0x1000 and not (a | b | c) & 3:
++            x, y, z = (a - 8 - lo) // 4, (b - 8 - lo) // 4, (c - 8 - lo) // 4
++            if w[x] == 0 and w[x + 1] == 0 and w[y] == 0xffffffe8 and w[y + 1] == 0 and w[z] == 0xffffffb4 and w[z + 1] == 0:
++                trip.add((a, b, c))
++    refs = {}
++    for name, before, n, want in MEMBERS:
++        got = 0
++        for s in e.find(name.encode() + b'\0'):
++            for r in e.find(struct.pack('<I', s), 4, True):
++                b = e.get(r - before, n)
++                if b and masked_sum(b) == want:
++                    got += 1
++                    refs[name] = r - before
++        if got != 1:
++            BAD.append(f'navigation: the code of "{name}" is ' + ('different' if not got else 'not clear'))
++    # the class whose code this is: its functions are where the members' code is
++    if refs:
++        a0, a1 = min(refs.values()) - 0x20000, max(refs.values()) + 0x20000
++        trip = {t for t in trip if a0 < e.u32(t[0]) < a1}
++    if len(trip) != 1:
++        BAD.append(f'navigation: the display class found {len(trip)} times')
++    # its drawer: made with middle 42, 42 and size 160, 160
++    draw = set()
++    for v in e.find(bytes.fromhex('2ae11229') + bytes.fromhex('1119'), 2, True):
++        f = next((x for x in range(v, v - 0x80, -2) if e.get(x, 6) == bytes.fromhex('862f4368962f')), None)
++        for r in e.find(struct.pack('<I', f), 4, True) if f else ():
++            to = e.u32(r + 4)                              # the pool of the function that makes the one object
++            if to and to >= hi and e.off(to):
++                draw.add(to)
++    if len(draw) != 1:
++        BAD.append(f'navigation: the drawer found {len(draw)} times')
++    mark = [v for v in e.find(NAV_CODE, 4, True) if masked_sum(e.get(v, NAV_BYTES) or b'') == NAV_SUM]
++    if len(mark) != 1:
++        BAD.append(f'navigation: the mark found {len(mark)} times')
++    return next(iter(trip), None), next(iter(draw), None), mark[0] if mark else None
++
++
++def main():
++    if len(sys.argv) != 3:
++        sys.exit(__doc__)
++    h, n = Elf(sys.argv[1]), Elf(sys.argv[2])
++    m = re.search(rb'CIC_L6_\w+ (B\d{4}-\d{3}-\w+[^\0]{0,60})', h.d)
++    name = m[1].decode('latin-1').strip() if m else 'unknown build'
++    print('HmiMain:', name)
++    at, unknown = hmimain(h)
++    trip, draw, mark = navigation(n)
++    if BAD:
++        print('\nNot the same code, the display part would stay off:')
++        for x in BAD:
++            print(' -', x)
++        return 1
++    short = name.split()[0]
++    print('\nEverything found. For the plugin:\n')
++    print(f'static const HudCode kHudCode{short.split("-")[-1]}[] = {{')
++    for (what, size, _, _), a in zip(CODE, at):
++        print(f'    {{0x{a:08x}UL, 0x{size:x}, 0x{fnv(h.get(a, size)):08x}u}},'.ljust(44) + f'/* {what} */')
++    print('};')
++    print(f'    {{"{short}", kHudCode{short.split("-")[-1]}, 0x{unknown:08x}UL,')
++    print('     {%s}},' % ', '.join(f'0x{x:08x}UL' for x in (mark, *trip, draw + 556, draw + 616)))
++    return 0
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+-- 
+2.43.0
+

@@ -1,0 +1,460 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 07:26:35 +0100
+Subject: [PATCH] Head-up display: the boost pressure on the dial, read from
+ the engine's control unit (boost.on)
+
+---
+ cpl/src/cic/cpl_boost.c    | 318 +++++++++++++++++++++++++++++++++++++
+ cpl/src/cic/cpl_boost.h    |  16 ++
+ cpl/src/cic/cpl_paths.h    |   1 +
+ cpl/src/plugin/cpl_hmi.cpp |  31 +++-
+ 4 files changed, 362 insertions(+), 4 deletions(-)
+ create mode 100644 cpl/src/cic/cpl_boost.c
+ create mode 100644 cpl/src/cic/cpl_boost.h
+
+diff --git a/cpl/src/cic/cpl_boost.c b/cpl/src/cic/cpl_boost.c
+new file mode 100644
+index 0000000..86e030e
+--- /dev/null
++++ b/cpl/src/cic/cpl_boost.c
+@@ -0,0 +1,318 @@
++/* The boost pressure for the dial in the head-up display (CPLSET/boost.on).
++ *
++ * The CIC has a diagnostic service on 127.0.0.1:10200; its requests go over MOST and the car's gateway to the control units.
++ * This asks the engine's one (address 0x12) for three values, about three times a second. It only reads:
++ *   1A 80                      which control unit it is; only the M57's DDE 6 is known here, any other ends this
++ *   2C 10 0091 008B 009E       manifold pressure, the atmosphere's (0.125 mbar each), engine speed (0.125 / min)
++ *                              -> 6C 10 and three 16-bit numbers
++ * What the service speaks was found by josemalm32 (cic-plugin-framework, docs/develop/moip-api.md), the numbers of the
++ * values are those of BMW's own fault memory texts and of josemalm32's cic-live-monitor. The code here is our own.
++ *
++ * A message: length (2, with itself), kind, ... ; numbers big-endian. Kind 6: version. 3: network, 4 is on. 2 DB: MOST, with
++ * block, instance, function (2), operation. Block 2, function A01: all that is registered; A00: changes. Block 6 is a tester.
++ *
++ * Requests keep the car's buses awake, so it must not ask for ever in a parked car: it asks for ten minutes after the
++ * CIC's start and after Clamp R came on, and as long as the engine runs (ten minutes more each time it is seen running);
++ * never with Clamp R off. A refusal ends it until the next start. While the menu on the stick reads the fault memory
++ * (/tmp/fehler_lesen is there), it is quiet: that uses the same service. */
++#include "cpl_boost.h"
++#include "cpl_paths.h"
++#include <arpa/inet.h>
++#include <dlfcn.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <netinet/in.h>
++#include <pthread.h>
++#include <signal.h>
++#include <stdarg.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/select.h>
++#include <sys/socket.h>
++#include <sys/time.h>
++#include <time.h>
++#include <unistd.h>
++
++#ifndef BOOST_PORT
++#define BOOST_PORT 10200
++#endif
++#ifndef BOOST_FIRST_S
++#define BOOST_FIRST_S 40             /* after HmiMain's start: the CIC has enough to do then */
++#define BOOST_AGAIN_S 30
++#define BOOST_AWAKE_S 600
++#endif
++#ifndef BOOST_OTHER
++#define BOOST_OTHER "/tmp/fehler_lesen"
++#endif
++enum { DDE = 0x12, STEP_MS = 300, FRESH_MS = 2000, LOG_LINES = 400, RUNNING = 300 * 8 };
++enum { DONE = -2, LOST = -1, NOTHING = 0, GOT = 1 };
++
++static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
++static int g_mbar, g_have, g_started;
++static unsigned long g_when, g_until;
++static int g_clamp_r = -1;                      /* 1 on, 0 off, -1 not known */
++
++static unsigned long now_ms(void)
++{
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    return (unsigned long)t.tv_sec * 1000UL + (unsigned long)(t.tv_nsec / 1000000);
++}
++static void rest_ms(unsigned long ms)
++{
++    struct timespec t;
++    t.tv_sec = (time_t)(ms / 1000); t.tv_nsec = (long)(ms % 1000) * 1000000L;
++    nanosleep(&t, 0);
++}
++/* Its own small file, for the check of the values: only with logs.on, LOG_LINES at most. */
++static void note(const char *fmt, ...)
++{
++    static int lines;
++    va_list a;
++    FILE *f;
++    if (lines >= LOG_LINES || access(CPL_LOGS_ON, F_OK) != 0 || !(f = fopen(CPL_DIR "/logs/boost.log", lines ? "a" : "w"))) return;
++    ++lines;
++    fprintf(f, "%lu ", now_ms());
++    va_start(a, fmt); vfprintf(f, fmt, a); va_end(a);
++    fputc('\n', f);
++    fclose(f);
++}
++int cicplay_boost(int *mbar)
++{
++    int ok;
++    pthread_mutex_lock(&g_mx);
++    ok = g_have && now_ms() - g_when <= FRESH_MS;
++    if (ok && mbar) *mbar = g_mbar;
++    pthread_mutex_unlock(&g_mx);
++    return ok;
++}
++static void publish(int mbar)
++{
++    pthread_mutex_lock(&g_mx);
++    g_mbar = mbar; g_have = 1; g_when = now_ms();
++    pthread_mutex_unlock(&g_mx);
++}
++
++static void stay_awake(void)
++{
++    pthread_mutex_lock(&g_mx);
++    g_until = now_ms() + BOOST_AWAKE_S * 1000UL;
++    pthread_mutex_unlock(&g_mx);
++}
++void cicplay_boost_clamp_r(int on)
++{
++    int came;
++    pthread_mutex_lock(&g_mx);
++    came = on == 1 && g_clamp_r != 1;
++    if (on == 0 || on == 1) g_clamp_r = on;
++    pthread_mutex_unlock(&g_mx);
++    if (came) stay_awake();
++}
++static int may_ask(void)
++{
++    int ok;
++    pthread_mutex_lock(&g_mx);
++    ok = g_clamp_r != 0 && (long)(g_until - now_ms()) > 0;
++    pthread_mutex_unlock(&g_mx);
++    return ok && access(BOOST_OTHER, F_OK) != 0;
++}
++
++/* ---- the service ---- */
++/* libsocket is HmiMain's own; found at run time, so that libcicplay.so needs no other library than before. */
++static struct {
++    int (*socket)(int, int, int);
++    int (*connect)(int, const struct sockaddr *, socklen_t);
++    ssize_t (*send)(int, const void *, size_t, int);
++    ssize_t (*recv)(int, void *, size_t, int);
++} net;
++static int find_net(void)
++{
++    void *h = dlopen("libsocket.so.2", RTLD_NOW);
++    if (!h) h = dlopen(0, RTLD_NOW);
++    if (!h) return 0;
++    *(void **)&net.socket = dlsym(h, "socket");
++    *(void **)&net.connect = dlsym(h, "connect");
++    *(void **)&net.send = dlsym(h, "send");
++    *(void **)&net.recv = dlsym(h, "recv");
++    return net.socket && net.connect && net.send && net.recv;
++}
++struct link { int fd, net, listed, all, tester; unsigned char in[600]; unsigned n; };
++
++static int wait_fd(int fd, int out, unsigned long until)
++{
++    for (;;) {
++        fd_set s; struct timeval t; int r;
++        long left = (long)(until - now_ms());
++        if (left <= 0) return 0;
++        FD_ZERO(&s); FD_SET(fd, &s);
++        t.tv_sec = left / 1000; t.tv_usec = left % 1000 * 1000;
++        r = select(fd + 1, out ? 0 : &s, out ? &s : 0, 0, &t);
++        if (r > 0) return 1;
++        if (r < 0 && errno != EINTR) return -1;
++    }
++}
++static int put(struct link *l, const unsigned char *b, unsigned n)
++{
++    unsigned long until = now_ms() + 2000;
++    while (n) {
++        int r;
++        if (wait_fd(l->fd, 1, until) != 1) return LOST;
++        r = (int)net.send(l->fd, b, n, 0);
++        if (r <= 0) { if (r < 0 && (errno == EINTR || errno == EAGAIN)) continue; return LOST; }
++        b += r; n -= (unsigned)r;
++    }
++    return GOT;
++}
++/* One message into l->in (cut at its size). */
++static int get(struct link *l, unsigned long until)
++{
++    unsigned char h[2], *to = h;
++    unsigned want = 2, have = 0, all = 0;
++    for (;;) {
++        unsigned char drop[64];
++        unsigned room = have < sizeof l->in ? sizeof l->in - have : 0;
++        int r;
++        if (!all) { to = h + have; room = want - have; }
++        else if (room) { to = l->in + have; if (room > all - have) room = all - have; }
++        else { to = drop; room = all - have > sizeof drop ? sizeof drop : all - have; }
++        r = wait_fd(l->fd, 0, until);
++        if (r <= 0) return r < 0 || all || have ? LOST : NOTHING;   /* the middle of a message must not be lost */
++        r = (int)net.recv(l->fd, to, room, 0);
++        if (r <= 0) { if (r < 0 && (errno == EINTR || errno == EAGAIN)) continue; return LOST; }
++        have += (unsigned)r;
++        if (!all && have == 2) {
++            all = (unsigned)h[0] << 8 | h[1];
++            if (all < 4) return LOST;
++            l->in[0] = h[0]; l->in[1] = h[1];
++            until = now_ms() + 2000;
++        }
++        if (all && have == all) { l->n = all < sizeof l->in ? all : sizeof l->in; return GOT; }
++    }
++}
++/* What a message says about the network and the testers there are. */
++static void learn(struct link *l)
++{
++    const unsigned char *m = l->in;
++    unsigned i;
++    if (m[2] == 3 && l->n == 4) { if (m[3] == 4) l->net = 1; else if (m[3] == 5 || m[3] == 2) l->net = 0; }
++    if (m[2] != 2 || m[3] != 0xdb || l->n < 12 || m[6] != 2 || m[8] != 0x0a || m[9] > 1 || m[10] != 0x0c) return;
++    if (m[9] == 1) { l->all = 1; l->listed = 0; }
++    for (i = m[9] ? 12 : 13; i + 4 <= l->n; i += 4)
++        if (m[i + 2] == 6 && (m[9] || m[12] == 3))
++            l->listed |= m[i + 3] == 0xf7 ? 1 : m[i + 3] == 0xfa ? 2 : 0;
++}
++static int ask(struct link *l, const unsigned char *req, unsigned n, unsigned char *answer, unsigned cap, unsigned *got)
++{
++    unsigned char b[32];
++    unsigned long until = now_ms() + 1500;
++    if (14 + n > sizeof b) return LOST;
++    b[0] = 0; b[1] = (unsigned char)(14 + n); b[2] = 2; b[3] = 0xdb; b[4] = b[5] = 0;
++    b[6] = 6; b[7] = (unsigned char)l->tester; b[8] = 0; b[9] = 0x50; b[10] = b[11] = 0;
++    b[12] = (unsigned char)l->tester; b[13] = DDE;
++    memcpy(b + 14, req, n);
++    if (put(l, b, 14 + n) != GOT) return LOST;
++    for (;;) {
++        const unsigned char *m = l->in;
++        int r = get(l, until);
++        if (r != GOT) return r;
++        learn(l);
++        if (!l->net) return LOST;
++        if (l->n < 15 || m[2] != 2 || m[3] != 0xdb || m[6] != 6 || m[7] != l->tester || m[8] || m[9] != 0x50) continue;
++        if (m[10] == 0x0f || m[10] == 0x09) return NOTHING;       /* MOST error: nobody there now */
++        if ((m[10] != 0x0c && m[10] != 0x0d) || m[12] != DDE || m[13] != l->tester) continue;
++        if (l->n == 17 && m[14] == 0x7f && m[15] == req[0]) {
++            if (m[16] == 0x78) { until = now_ms() + 5000; continue; }    /* wait */
++            note("refused %02X, code %02X", req[0], m[16]);
++            return DONE;
++        }
++        if (m[14] != req[0] + 0x40) continue;
++        *got = l->n - 14 < cap ? l->n - 14 : cap;
++        memcpy(answer, m + 14, *got);
++        return GOT;
++    }
++}
++static int session(struct link *l)
++{
++    static const unsigned char hello[] = {0, 8, 6, 0xdb, 0, 1, 0, 2, 0, 4, 1, 9};
++    static const unsigned char who[] = {0x1a, 0x80}, values[] = {0x2c, 0x10, 0, 0x91, 0, 0x8b, 0, 0x9e};
++    unsigned char model[] = {0, 8, 1, 0, 5, 6, 0, 0}, a[64];
++    struct sockaddr_in to;
++    unsigned long until;
++    unsigned n, misses = 0, samples = 0;
++    int r, ran = -1;
++    memset(l, 0, sizeof *l);
++    if ((l->fd = net.socket(AF_INET, SOCK_STREAM, 0)) < 0) return LOST;
++    memset(&to, 0, sizeof to);
++    to.sin_family = AF_INET; to.sin_port = htons(BOOST_PORT); to.sin_addr.s_addr = htonl(0x7f000001UL);
++    if (l->fd >= FD_SETSIZE || fcntl(l->fd, F_SETFD, FD_CLOEXEC) < 0 || net.connect(l->fd, (struct sockaddr *)&to, sizeof to) != 0) return LOST;
++    if (put(l, hello, sizeof hello) != GOT) return LOST;
++    for (until = now_ms() + 10000; !(l->net && l->all);) {
++        if (get(l, until) != GOT) return LOST;
++        learn(l);
++    }
++    l->tester = l->listed & 1 || !(l->listed & 2) ? 0xf7 : 0xfa;     /* those two reach the engine */
++    model[6] = (unsigned char)l->tester;
++    if (put(l, model, sizeof model) != GOT) return LOST;
++    for (until = now_ms() + 2000; (r = get(l, until)) == GOT;) learn(l);      /* it takes its time */
++    if (r == LOST || !l->net) return LOST;
++    if ((r = ask(l, who, sizeof who, a, sizeof a, &n)) != GOT) { note("tester %02X: no engine (%d)", l->tester, r); return r == DONE ? DONE : LOST; }
++    if (n < 14 || a[12] != 0x4c || (a[13] != 0x52 && a[13] != 0x53)) {
++        note("another engine: variant %02X%02X", n > 13 ? a[12] : 0, n > 13 ? a[13] : 0);
++        return DONE;
++    }
++    note("tester %02X, engine variant %02X%02X index %02X%02X", l->tester, a[12], a[13], a[10], a[11]);
++    while (misses < 5 && may_ask()) {
++        unsigned long at = now_ms(), step = STEP_MS;
++        r = ask(l, values, sizeof values, a, sizeof a, &n);
++        if (r == LOST || r == DONE) return r;
++        if (r == GOT && n == 8 && a[1] == 0x10) {
++            unsigned p = (unsigned)a[2] << 8 | a[3], air = (unsigned)a[4] << 8 | a[5], rpm = (unsigned)a[6] << 8 | a[7];
++            int runs = rpm >= RUNNING;
++            /* 500 .. 1100 mbar outside, at most 5 bar inside: else it is not what we take it for */
++            if (air < 4000 || air > 8800 || p < 2400 || p > 40000) { note("not believed: %u %u", p, air); ++misses; }
++            else {
++                misses = 0;
++                if (runs) { stay_awake(); publish(((int)p - (int)air) / 8); }
++                else step = 1000;                                 /* the engine is off: nothing to show */
++                if (runs != ran || samples++ % 20 == 0)
++                    note("%u.%u mbar, outside %u.%u, %u / min, %lu ms", p / 8, p % 8 * 10 / 8, air / 8, air % 8 * 10 / 8, rpm / 8, now_ms() - at);
++                ran = runs;
++            }
++        } else ++misses;
++        at = now_ms() - at;
++        rest_ms(at < step ? step - at : 20);
++    }
++    return LOST;
++}
++static void *boost_thread(void *arg)
++{
++    static struct link l;
++    int tries, r;
++    sigset_t s;
++    (void)arg;
++    sigemptyset(&s); sigaddset(&s, SIGPIPE);
++    pthread_sigmask(SIG_BLOCK, &s, 0);              /* a closed socket must not end HmiMain */
++    rest_ms(BOOST_FIRST_S * 1000UL);
++    if (!find_net()) { note("no network functions"); return 0; }
++    stay_awake();
++    for (tries = 1;; ++tries) {
++        while (!may_ask()) rest_ms(1000);
++        r = session(&l);
++        if (l.fd >= 0) close(l.fd);
++        if (r == DONE) { note("not asked again until the next start"); break; }
++        note(may_ask() ? "try %d over" : "try %d over: quiet now", tries);
++        rest_ms(BOOST_AGAIN_S * 1000UL);
++    }
++    return 0;
++}
++void cicplay_boost_start(void)
++{
++    pthread_attr_t a;
++    pthread_t t;
++    if (g_started || access(CPL_BOOST_ON, F_OK) != 0) return;
++    g_started = 1;
++    pthread_attr_init(&a);
++    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
++    pthread_attr_setstacksize(&a, 64 * 1024);
++    if (pthread_create(&t, &a, boost_thread, NULL) != 0) g_started = 0;
++}
+diff --git a/cpl/src/cic/cpl_boost.h b/cpl/src/cic/cpl_boost.h
+new file mode 100644
+index 0000000..d3a7264
+--- /dev/null
++++ b/cpl/src/cic/cpl_boost.h
+@@ -0,0 +1,16 @@
++/* The boost pressure (engine running), asked from the engine's control unit over the CIC's own diagnostic service (cpl_boost.c). */
++#ifndef CPL_BOOST_H
++#define CPL_BOOST_H
++#ifdef __cplusplus
++extern "C" {
++#endif
++/* Starts the thread, once; without CPLSET/boost.on it is not started. */
++void cicplay_boost_start(void);
++/* 1: *mbar is the pressure over the atmosphere's, not older than two seconds; 0: none. mbar may be 0. */
++int cicplay_boost(int *mbar);
++/* Clamp R as HmiMain has it (1 on, 0 off, else not known), about once a second: with it off nothing is asked. */
++void cicplay_boost_clamp_r(int on);
++#ifdef __cplusplus
++}
++#endif
++#endif
+diff --git a/cpl/src/cic/cpl_paths.h b/cpl/src/cic/cpl_paths.h
+index 08375bf..20a415f 100644
+--- a/cpl/src/cic/cpl_paths.h
++++ b/cpl/src/cic/cpl_paths.h
+@@ -403,6 +403,7 @@ struct cpl_location {
+ #define CPL_AA_ARROWS_OFF CPL_DIR "/aaarrows.off" /* exists = not from Android Auto (AAPlugin's libcicaa.so looks at both, too) */
+ #define CPL_STREET_ON CPL_DIR "/street.on" /* exists = the next street in F models, too */
+ #define CPL_GAUGETEST_ON CPL_DIR "/gaugetest.on" /* for a test: a dial with made-up values at the first Connect after a start */
++#define CPL_BOOST_ON CPL_DIR "/boost.on" /* exists = the boost pressure as a dial while nobody guides (BMW M57 with DDE 6; cpl_boost.h) */
+ #define CPL_ARROWTEST_ON CPL_DIR "/arrowtest.on" /* for a test: two arrows without a route after each Connect */
+ 
+ /* The phone's route guidance (iAP2 0x5201 / 0x5202), cicplay_guidance(). type: the maneuver's kind as the phone numbers
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index 25cbe28..ded4980 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -15,6 +15,7 @@
+ #ifndef CPL_HMI_HOST_TEST
+ #include "cpl_paths.h"
+ #include "cpl_hmi_api.h"
++#include "cpl_boost.h"
+ #ifdef __QNX__
+ extern "C" {
+ int open(const char*, int, ...);
+@@ -4043,6 +4044,25 @@ static int aah_guidance(struct cpl_guidance* g) {
+     for (unsigned i = 0; i < sizeof *g; ++i) ((char*)g)[i] = 0;
+     return aah_read(&a) && aag_guidance(&a, (unsigned)mono_ms(), g);
+ }
++/* The boost pressure (cpl_boost.h, CPLSET/boost.on): the dial while the engine runs and nobody guides, neither the phone nor
++ * BMW's navigation. It needs no session: the thread of Android Auto's guidance ticks for it, too (g_hud_aa is set). */
++enum { HUD_BOOST_FULL = 25, HUD_BOOST_MS = 500 };      /* tenths of a bar for the whole dial; between two changes */
++static int hud_boost(struct cpl_guidance* g, int* percent, long now) {
++    static int v = 0; static long at = 0; static int any = 0;
++    int mbar = 0;
++    if (!cicplay_boost(&mbar)) { any = 0; return 0; }
++    if (mbar < 0) mbar = 0;
++    if (!any || (now - at >= HUD_BOOST_MS && (mbar > v * 100 + 70 || mbar < v * 100 - 70))) {      /* calm between two tenths */
++        v = (mbar + 50) / 100;
++        if (v > 99) v = 99;
++        at = now; any = 1;
++    }
++    *percent = v >= HUD_BOOST_FULL ? 100 : v * 100 / HUD_BOOST_FULL;
++    g->type = 0; g->unit = 5;
++    g->distance[0] = (char)('0' + v / 10); g->distance[1] = '.'; g->distance[2] = (char)('0' + v % 10); g->distance[3] = 0;
++    copy_str(g->road, "Ladedruck", sizeof g->road);
++    return 1;
++}
+ /* The guidance to draw, 0 none. *aa: it is Android Auto's. */
+ static int hud_source(struct cpl_guidance* g, int* aa) {
+     *aa = 0;
+@@ -4200,6 +4220,7 @@ static void hud_tick(long now) {
+             aa = g_hud_aa;
+         }
+     }
++    if (!want && g_hud_test != 2 && hud_boost(&g, &deg, now)) { want = 1; kind = HUD_GAUGE; aa = 1; }
+     if (want) g_hud_aa = aa;
+     if (g_hud_at.area != use->area) {                      /* another frame: the one on show goes first */
+         if (g_hud_shown) want = 0;
+@@ -4229,7 +4250,7 @@ static void hud_tick(long now) {
+             if (kind != g_hud_kind || deg != g_hud_deg) {
+                 HudPicture d; hud_draw(&d, kind, deg);
+                 g_hud_buf = hud_picture(&g_hud_q, g_hud_buf, &d); g_hud_kind = kind; g_hud_deg = deg;
+-                if (g_logs) { clog_val("cluster arrows: maneuver kind of the phone", g.type); clog_val("  its angle (999: none)", g.has_angle ? g.angle : 999); clog_val("  picture", kind); clog_val("  drawn at degrees", deg); }
++                if (g_logs && kind != HUD_GAUGE) { clog_val("cluster arrows: maneuver kind of the phone", g.type); clog_val("  its angle (999: none)", g.has_angle ? g.angle : 999); clog_val("  picture", kind); clog_val("  drawn at degrees", deg); }
+             }
+             char s[8]; hud_distance(s, g.distance);
+             if (g.type == 11) s[0] = 0;                    /* "start": the phone gives 0 or a few yards to the road, no turn to count down to */
+@@ -4332,8 +4353,9 @@ static int aah_queue() {
+ /* Whether a tick is due: guidance to show, something of ours to take away, or the test. */
+ static int aah_due(int alive) {
+     struct cpl_guidance g;
+-    if (alive && !g_aah_installed) return 1;
+-    return g_hud_ok && ((g_hud_aa && (g_hud_shown || g_hud_q.n)) || (alive && (g_hud_test || aah_guidance(&g))));
++    int boost = cicplay_boost(0);
++    if ((alive || boost) && !g_aah_installed) return 1;
++    return g_hud_ok && ((g_hud_aa && (g_hud_shown || g_hud_q.n)) || boost || (alive && (g_hud_test || aah_guidance(&g))));
+ }
+ static volatile int g_aah_thread = 0;
+ static void* aah_thread(void*) {
+@@ -4364,7 +4386,7 @@ static void aah_start() {
+     if (!file_exists(CPL_ARROWS_ON) || file_exists(CPL_AA_ARROWS_OFF)) return;
+     g_aah_thread = 1;
+     if (spawn(&aah_thread) != 0) g_aah_thread = 0;
+-    else clog("cluster arrows: waiting for Android Auto's guidance");
++    else { clog("cluster arrows: waiting for Android Auto's guidance"); cicplay_boost_start(); }
+ }
+ 
+ /* Session end: the phone's guidance is over (cicplay), one more tick takes the arrow away. The wrapped entry stays: answers
+@@ -6264,6 +6286,7 @@ static void hmi_ao_loop(volatile int* quit_flag) {
+            phone is still there, so there is no unplug to wait for. */
+         clamp_install(self);
+         clamp_tick();
++        cicplay_boost_clamp_r(g_clamp_raw);
+         if (g_clamp_again && !g_cp_polling && !g_ao_running) {
+             unsigned long since = (unsigned long)(mono_ms() - g_clamp_again_ms);
+             if (!on) { g_clamp_again = 0; clog("[cpl.clamp.no_auto] Clamp R on: Auto-open is off, CarPlay waits for Connect"); }
+-- 
+2.43.0
+

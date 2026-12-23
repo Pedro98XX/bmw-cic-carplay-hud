@@ -1,14 +1,23 @@
-# Download v1.1
+# Downloads
 
 | Datei / File | Deutsch | English |
 |---|---|---|
-| [`carplay-hud-v1.1.zip`](carplay-hud-v1.1.zip) | **Fertige Datei** für den vorhandenen CarPlay-Stick | **Ready-made file** for your existing CarPlay stick |
-| [`carplay-hud-v1.1-source.tar.xz`](carplay-hud-v1.1-source.tar.xz) | Quellcode dazu, zum Einbauen nicht nötig | Its source code, not needed for the installation |
+| [`carplay-hud-v1.1.zip`](carplay-hud-v1.1.zip) | **Empfohlen**, für CarPlay 2026.12.16. Im E60 auf der Straße getestet | **Recommended**, for CarPlay 2026.12.16. Tested on the road in an E60 |
+| [`carplay-hud-v1.1-source.tar.xz`](carplay-hud-v1.1-source.tar.xz) | Quellcode zu v1.1, zum Einbauen nicht nötig | Source code of v1.1, not needed for the installation |
+| [`carplay-hud-v1.2.zip`](carplay-hud-v1.2.zip) | **Vorabversion** für CarPlay 2026.12.19-pr2. Noch in keinem Auto getestet | **Pre-release** for CarPlay 2026.12.19-pr2. Not tested in any car yet |
+| [`androidauto-hud-v1.2.zip`](androidauto-hud-v1.2.zip) | **Vorabversion**, zusätzlich für Android Auto (AAPlugin 1.1.3) | **Pre-release**, in addition for Android Auto (AAPlugin 1.1.3) |
+
+Den Quellcode zu v1.2 gibt es im [Release V1.2](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.2) und als Patches in
+[patches/v1.2](../patches/v1.2) und [androidauto/patches](../androidauto/patches). The source code of v1.2 is in the
+[V1.2 release](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.2) and as patches in the same folders.
 
 **Einbau:** [docs/EINBAU.md](../docs/EINBAU.md) · **Installation:** [docs/INSTALL.md](../docs/INSTALL.md)
 
-CarPlay muss schon installiert sein und laufen. Zertifikate sind nicht dabei. Beide Dateien bitte nur zusammen weitergeben.
+CarPlay muss schon installiert sein und laufen. Zertifikate sind nicht dabei. Dateien bitte nur zusammen mit ihrem Quellcode
+weitergeben.
 
-CarPlay must already be installed and working. No certificates are included. Please pass on both files together only.
+CarPlay must already be installed and working. No certificates are included. Please pass on the files together with their source
+code only.
 
-GPL-3.0, siehe / see [LICENSE](../LICENSE).
+Lizenz / licence: GPL-3.0, siehe / see [LICENSE](../LICENSE). `androidauto-hud-v1.2.zip`: PolyForm Noncommercial 1.0.0, siehe / see
+[androidauto/](../androidauto/).

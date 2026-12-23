@@ -1,0 +1,710 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 17:50:49 +0100
+Subject: [PATCH] Head-up display: E60, and Android Auto's guidance
+
+---
+ cpl/src/cic/cicplay.c        |  26 ++++-
+ cpl/src/cic/cpl_paths.h      |   2 +
+ cpl/src/plugin/aa_guidance.h |  92 +++++++++++++++++
+ cpl/src/plugin/cpl_hmi.cpp   | 188 ++++++++++++++++++++++++++++++-----
+ cpl/src/plugin/hud_arrow.h   | 133 +++++++++++++++++++++++--
+ 5 files changed, 406 insertions(+), 35 deletions(-)
+ create mode 100644 cpl/src/plugin/aa_guidance.h
+
+diff --git a/cpl/src/cic/cicplay.c b/cpl/src/cic/cicplay.c
+index 7ed159c..d24c3c6 100644
+--- a/cpl/src/cic/cicplay.c
++++ b/cpl/src/cic/cicplay.c
+@@ -1283,10 +1283,14 @@ static void on_iap2_closed(void *user, enum iap2_link link, enum iap2_close_reas
+  * 0x5201: 1 the state (0 none, 2 arrived), 10 / 11 / 12 the distance to the next maneuver (m, as text, its unit), 13 the
+  * numbers of the next maneuvers. The phone sends a whole route's maneuvers again when it changes. */
+ #define RG_MANEUVERS 64
+-struct rg_maneuver { uint8_t known, type, has_angle, left; int16_t angle; };
++struct rg_maneuver { uint8_t known, type, has_angle, left; int16_t angle; char road[64]; };
++/* The phone sends its route state every second, also when the car stands (longest gap seen: 4 s). After this long without
++ * one, the arrow on show may be an old one: none is shown then. */
++#define RG_STALE_MS 10000
+ static pthread_mutex_t g_rg_lock = PTHREAD_MUTEX_INITIALIZER;
+ static struct rg_maneuver g_rg[RG_MANEUVERS];
+ static int g_rg_state, g_rg_next = -1, g_rg_unit;
++static int64_t g_rg_at;                             /* when the last 0x5201 came */
+ static char g_rg_distance[12];
+ 
+ static void rg_clear(void)
+@@ -1299,6 +1303,20 @@ static void rg_clear(void)
+     pthread_mutex_unlock(&g_rg_lock);
+ }
+ 
++/* A text of the phone, cut to fit between two characters. */
++static void rg_text(char *to, size_t size, const struct iap2_param *p)
++{
++    size_t n = 0;
++    while (n < p->len && n + 1 < size && p->data[n]) {
++        to[n] = (char)p->data[n];
++        n++;
++    }
++    if (n < p->len && p->data[n])
++        while (n && ((unsigned char)p->data[n] & 0xc0) == 0x80)
++            n--;
++    to[n] = '\0';
++}
++
+ static void rg_update(uint16_t id, const uint8_t *body, size_t len)
+ {
+     struct iap2_param p;
+@@ -1317,12 +1335,15 @@ static void rg_update(uint16_t id, const uint8_t *body, size_t len)
+             }
+             if (iap2_param_find(body, len, 8, &p) == 1 && iap2_param_u8(&p, &b) == 0)
+                 m->left = b == 1;
++            if (iap2_param_find(body, len, 4, &p) == 1)
++                rg_text(m->road, sizeof(m->road), &p);
+             if (iap2_param_find(body, len, 11, &p) == 1 && iap2_param_u16(&p, &v) == 0) {
+                 m->angle = (int16_t)v;
+                 m->has_angle = 1;
+             }
+         }
+     } else {
++        g_rg_at = mono_ms();
+         if (iap2_param_find(body, len, 1, &p) == 1 && iap2_param_u8(&p, &b) == 0)
+             g_rg_state = b;
+         if (iap2_param_find(body, len, 11, &p) == 1 &&
+@@ -1344,7 +1365,7 @@ int cicplay_guidance(struct cpl_guidance *g)
+ {
+     memset(g, 0, sizeof(*g));
+     pthread_mutex_lock(&g_rg_lock);
+-    if (g_rg_state != 0 && g_rg_state != 2 && g_rg_next >= 0 && g_rg_next < RG_MANEUVERS && g_rg[g_rg_next].known) {
++    if (mono_ms() - g_rg_at <= RG_STALE_MS && g_rg_state != 0 && g_rg_state != 2 && g_rg_next >= 0 && g_rg_next < RG_MANEUVERS && g_rg[g_rg_next].known) {
+         const struct rg_maneuver *m = &g_rg[g_rg_next];
+         g->active = 1;
+         g->type = m->type;
+@@ -1353,6 +1374,7 @@ int cicplay_guidance(struct cpl_guidance *g)
+         g->left_hand = m->left;
+         g->unit = g_rg_unit;
+         snprintf(g->distance, sizeof(g->distance), "%s", g_rg_distance);
++        snprintf(g->road, sizeof(g->road), "%s", m->road);
+     }
+     pthread_mutex_unlock(&g_rg_lock);
+     return 1;
+diff --git a/cpl/src/cic/cpl_paths.h b/cpl/src/cic/cpl_paths.h
+index 067a22d..c98dbc8 100644
+--- a/cpl/src/cic/cpl_paths.h
++++ b/cpl/src/cic/cpl_paths.h
+@@ -400,6 +400,7 @@ struct cpl_location {
+   unsigned char second;
+ };
+ #define CPL_ARROWS_ON CPL_DIR "/arrows.on" /* exists = the phone's turn arrows in the instrument cluster */
++#define CPL_AA_ARROWS_OFF CPL_DIR "/aaarrows.off" /* exists = not from Android Auto (AAPlugin's libcicaa.so looks at both, too) */
+ #define CPL_ARROWTEST_ON CPL_DIR "/arrowtest.on" /* for a test: two arrows without a route after each Connect */
+ 
+ /* The phone's route guidance (iAP2 0x5201 / 0x5202), cicplay_guidance(). type: the maneuver's kind as the phone numbers
+@@ -407,6 +408,7 @@ struct cpl_location {
+ struct cpl_guidance {
+     int active, type, has_angle, angle, left_hand, unit;
+     char distance[12];
++    char road[64];              /* the street the maneuver leads to (0x5202 parameter 4), UTF-8; may be empty */
+ };
+ 
+ #endif
+diff --git a/cpl/src/plugin/aa_guidance.h b/cpl/src/plugin/aa_guidance.h
+new file mode 100644
+index 0000000..c092b07
+--- /dev/null
++++ b/cpl/src/plugin/aa_guidance.h
+@@ -0,0 +1,92 @@
++/* Android Auto's guidance for the arrows of hud_arrow.h. AAPlugin's libcicaa.so (another plugin, its own library) leaves
++ * what the phone says in the shared-memory object /cicaa_nav (its aa_nav_shm.h: the layout below is the same). Only read
++ * here. Nothing of it is there without an Android Auto session since the CIC started. Tested on a PC: no calls in here. */
++#ifndef AA_GUIDANCE_H
++#define AA_GUIDANCE_H
++#define AAG_NAME "/cicaa_nav"
++#define AAG_MAGIC 0x31564e41u
++struct AaNav {
++    unsigned magic, size;
++    unsigned seq;                      /* odd while it is written */
++    unsigned alive_ms, news_ms;        /* renewed each second while the session runs, 0 none; last message of the guidance */
++    int status;                        /* 1 active, 2 inactive, 3 rerouting */
++    int type;                          /* androidx.car.app.navigation.model.Maneuver TYPE_* */
++    int exit_number, has_angle, angle;
++    int meters, unit;                  /* unit: 1 m, 2 or 3 km, 4 or 5 mi, 6 ft, 7 yd */
++    char distance[16], road[96];
++};
++enum { AAG_ALIVE_MS = 5000, AAG_SILENT_MS = 120000 };
++/* A copy that was not being written meanwhile. 0: none (yet). */
++static int aag_copy(const volatile AaNav* from, AaNav* to) {
++    if (from->magic != AAG_MAGIC || from->size != sizeof(AaNav)) return 0;
++    for (int tries = 0; tries < 4; ++tries) {
++        unsigned seq = from->seq;
++        if (seq & 1) continue;
++        __asm__ __volatile__("" ::: "memory");
++        for (unsigned i = 0; i < sizeof(AaNav); ++i) ((unsigned char*)to)[i] = ((const volatile unsigned char*)from)[i];
++        __asm__ __volatile__("" ::: "memory");
++        if (from->seq == seq) { to->distance[sizeof to->distance - 1] = 0; to->road[sizeof to->road - 1] = 0; return 1; }
++    }
++    return 0;
++}
++static int aag_alive(const AaNav* a, unsigned now) { return a->alive_ms && now - a->alive_ms < AAG_ALIVE_MS; }
++/* The maneuver as the iPhone numbers it (hud_kind); g->left_hand is the side only where the kind leaves it open. 0: nothing to draw. */
++static int aag_maneuver(const AaNav* a, cpl_guidance* g) {
++    static const unsigned char kind[51] = {
++        /* 0 unknown, depart, name change, keep left, right */                      255, 11, 5, 13, 14,
++        /* 5 slight left, right, left, right, sharp left, right, U-turn left, right */ 49, 50, 1, 2, 47, 48, 4, 4,
++        /* 13 on ramp: slight left, right, left, right, sharp left, right, U left, right */ 49, 50, 1, 2, 47, 48, 4, 4,
++        /* 21 off ramp: slight left, right, left, right */                           22, 23, 22, 23,
++        /* 25 fork left, right, merge left, right, merge */                          13, 14, 9, 9, 9,
++        /* 30 roundabout: in, out, by exit clockwise, by angle, the same counter-clockwise */ 6, 7, 6, 6, 6, 6,
++        /* 36 straight on, ferry, train */                                           3, 15, 15,
++        /* 39 destination, ahead, left, right */                                     12, 12, 24, 25,
++        /* 43 roundabout: in, out clockwise; in, out counter-clockwise */            6, 7, 6, 7,
++        /* 47 ferry left, right, train left, right */                                15, 15, 15, 15};
++    int t = a->type;
++    if (t < 0 || t > 50 || kind[t] == 255) return 0;
++    g->type = kind[t];
++    int clockwise = t == 32 || t == 33 || t == 43 || t == 44;
++    g->left_hand = clockwise || t == 12 || t == 20 || t == 28;
++    if (g->type == 6 || g->type == 7) {
++        if (t >= 32 && t <= 35 && a->exit_number >= 1 && a->exit_number <= 19) g->type = 27 + a->exit_number;
++        /* counted from the way in along the traffic, 180 is straight on -> clockwise from straight on */
++        if (a->has_angle && a->angle > 0 && a->angle <= 360) {
++            int d = clockwise ? a->angle - 180 : 180 - a->angle;
++            g->has_angle = 1; g->angle = d;
++        }
++    }
++    return 1;
++}
++static void aag_number(char* to, int size, int v) {
++    char t[12]; int n = 0, k = 0;
++    do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v && n < 11);
++    while (n && k + 1 < size) to[k++] = t[--n];
++    to[k] = 0;
++}
++/* What there is to show. *g is zero before. 0: nothing. */
++static int aag_guidance(const AaNav* a, unsigned now, cpl_guidance* g) {
++    static const unsigned char unit[8] = {2, 2, 0, 0, 1, 1, 4, 3};
++    if (!aag_alive(a, now) || a->status != 1 || !a->news_ms || now - a->news_ms >= AAG_SILENT_MS || !aag_maneuver(a, g)) return 0;
++    unsigned i = 0;
++    int digits = 0;
++    for (; a->distance[i] && i + 1 < sizeof g->distance; ++i) { g->distance[i] = a->distance[i]; digits |= a->distance[i] >= '0' && a->distance[i] <= '9'; }
++    g->distance[i] = 0;
++    g->unit = a->unit > 0 && a->unit < 8 ? unit[a->unit] : 2;
++    if (!digits || a->unit < 1 || a->unit > 7) {                    /* no text of the phone's: from the metres */
++        g->distance[0] = 0;
++        if (a->meters >= 0 && a->meters < 950) { g->unit = 2; aag_number(g->distance, sizeof g->distance, a->meters < 100 ? (a->meters + 5) / 10 * 10 : (a->meters + 25) / 50 * 50); }
++        else if (a->meters >= 950) {
++            int tenths = a->meters > 2000000 ? 20000 : (a->meters + 50) / 100;
++            g->unit = 0; aag_number(g->distance, sizeof g->distance - 2, tenths / 10);
++            if (tenths < 100 && tenths % 10) { int n = 0; while (g->distance[n]) ++n; g->distance[n++] = '.'; g->distance[n++] = (char)('0' + tenths % 10); g->distance[n] = 0; }
++        }
++    }
++    unsigned n = 0;                                                  /* cut between two characters */
++    for (; a->road[n] && n + 1 < sizeof g->road; ++n) g->road[n] = a->road[n];
++    if (a->road[n]) while (n && ((unsigned char)a->road[n] & 0xc0) == 0x80) --n;
++    g->road[n] = 0;
++    g->active = 1;
++    return 1;
++}
++#endif
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index a99fded..3eb4f45 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -3870,13 +3870,34 @@ static const HudCode kHudCode1123B[] = {
+     {0x08d07060UL, 0x52, 0xd9eec5fau},    /* the gateway's channel: open? */
+     {0x08d070bcUL, 0x90, 0x0e9fcb70u},    /*                        write */
+ };
++/* B1107-501-1121A (E60 LCI): the same functions; all but the gateway's are the same bytes. The gateway's was read there. */
++static const HudCode kHudCode1121A[] = {
++    {0x08ce68f8UL, 0x3a, 0xf3ddadc0u},
++    {0x08d1e8e0UL, 0x2a, 0x8bc69e75u},
++    {0x08d1a384UL, 0xc2, 0xa4112d55u},
++    {0x08d1df60UL, 0x20, 0x86584b49u},
++    {0x08d1de10UL, 0x20, 0x16478591u},
++    {0x08d1a46cUL, 0xa6, 0xe98ef3e2u},
++    {0x0820cac0UL, 0x14, 0xed2848d2u},
++    {0x08d15da8UL, 0xe8, 0xed3900e7u},
++    {0x08c103a8UL, 0x3a, 0xc10c1b1eu},
++    {0x08d080e4UL, 0x3ac, 0x3bab59bau},
++    {0x08d0703cUL, 0x52, 0xd9eec5fau},
++    {0x08d07098UL, 0x90, 0x0e9fcb70u},
++};
++struct HudBuild { const char* name; const HudCode* code; unsigned long unknown; };   /* unknown: vtable entry 11 */
++static const HudBuild kHudBuilds[] = {
++    {"B1107-501-1123B", kHudCode1123B, 0x08d0c960UL},
++    {"B1107-501-1121A", kHudCode1121A, 0x08d0c93cUL},
++};
++static const HudCode* g_hud_code = kHudCode1123B;
+ enum { HUD_PROXY_FN = 1736, HUD_NAV_ACTIVE = 5312, HUD_PER_TICK = 14 };
+ static volatile int g_hud_ok = 0;                  /* code checked, areas found, switch on */
+ static unsigned long g_hud_vptr = 0, g_hud_nav_vptr = 0;
+ static HudQueue g_hud_q;
+ static int g_hud_shown = 0, g_hud_why = -1, g_hud_logged = 0;
+ static unsigned g_hud_buf = 0; static int g_hud_kind = -1, g_hud_deg = 0;
+-static char g_hud_dist[8], g_hud_unit[4];
++static char g_hud_dist[8], g_hud_unit[4], g_hud_road[80];
+ static unsigned long* g_hud_slot = 0; static unsigned long g_hud_orig = 0;
+ static volatile unsigned g_hud_sent = 0, g_hud_good = 0, g_hud_bad = 0;
+ static volatile unsigned g_hud_bad_fkt = 0, g_hud_bad_op = 0;
+@@ -3911,8 +3932,8 @@ extern "C" int cpl_hud_gate(void* self, unsigned own, unsigned device, unsigned
+         unsigned char m[HUD_GATE_BYTES];
+         char* channel = (char*)self + HUD_GATE_CHANNEL;
+         unsigned n = hud_gate_message(m, device & 0xffff, block & 255, instance & 255, fkt & 0xffff, op, data, len);
+-        int ok = n && ((int (*)(void*))kHudCode1123B[10].at)(channel) &&
+-                 ((int (*)(void*, const void*, unsigned))kHudCode1123B[11].at)(channel, m, n);
++        int ok = n && ((int (*)(void*))g_hud_code[10].at)(channel) &&
++                 ((int (*)(void*, const void*, unsigned))g_hud_code[11].at)(channel, m, n);
+         if (ok) g_hud_kept = g_hud_kept + 1; else g_hud_lost = g_hud_lost + 1;
+         return ok;
+     }
+@@ -3927,7 +3948,7 @@ static void hud_log(int why) {
+ }
+ /* HmiMain's proxy if it can send, else 0. */
+ static char* hud_proxy() {
+-    char* p = (char*)((void* (*)(int))kHudCode1123B[0].at)(0);
++    char* p = (char*)((void* (*)(int))g_hud_code[0].at)(0);
+     if (!p || *(unsigned long*)p != g_hud_vptr) { hud_log(4); return 0; }
+     char* fn = p + HUD_PROXY_FN;
+     if (*(char**)(fn + 20) != p || *(int*)(p + 88) != 2 || !*(void**)(p + 52)) { hud_log(5); return 0; }
+@@ -3936,8 +3957,8 @@ static char* hud_proxy() {
+ static HudAddress g_hud_bmw_at;                    /* BMW's navigation's address of the cluster */
+ static int hud_send(char* fn, const HudCmd* c) {
+     unsigned long m[16] = {0};
+-    ((void (*)(void*, int))kHudCode1123B[1].at)(m, -1);
+-    int ok = ((int (*)(void*, void*, int))kHudCode1123B[2].at)(fn, m, 6);
++    ((void (*)(void*, int))g_hud_code[1].at)(m, -1);
++    int ok = ((int (*)(void*, void*, int))g_hud_code[2].at)(fn, m, 6);
+     unsigned char* h = (unsigned char*)m;
+     if (g_logs && !g_hud_logged) {
+         g_hud_logged = 1;
+@@ -3952,19 +3973,19 @@ static int hud_send(char* fn, const HudCmd* c) {
+             h[5] = (unsigned char)g_hud_bmw_at.instance;
+         }
+         *(unsigned short*)(h + 6) = c->fkt;
+-        ok = ((int (*)(void*, unsigned))kHudCode1123B[3].at)(m, (unsigned)c->b[0] << 8 | c->b[1]);      /* the area */
+-        for (int i = 2; ok && i < c->len; ++i) ok = ((int (*)(void*, unsigned))kHudCode1123B[4].at)(m, c->b[i]);
+-        if (ok) ok = ((int (*)(void*, void*))kHudCode1123B[5].at)(fn, m);
++        ok = ((int (*)(void*, unsigned))g_hud_code[3].at)(m, (unsigned)c->b[0] << 8 | c->b[1]);      /* the area */
++        for (int i = 2; ok && i < c->len; ++i) ok = ((int (*)(void*, unsigned))g_hud_code[4].at)(m, c->b[i]);
++        if (ok) ok = ((int (*)(void*, void*))g_hud_code[5].at)(fn, m);
+         if (ok) g_hud_sent = g_hud_sent + 1;
+     } else ok = 0;
+-    ((void (*)(void*))kHudCode1123B[6].at)(m);
++    ((void (*)(void*))g_hud_code[6].at)(m);
+     return ok;
+ }
+ /* BMW's own guidance: 1 on, 0 off, -1 not known. Asked of the navigation BMW's menus use, and of the one the GPS data
+  * comes from if that is another: on in either is on. */
+ static int hud_bmw() {
+     static int told = 0;
+-    void* nav[2] = {((void* (*)(int))kHudCode1123B[8].at)(0), g_nav_obj};
++    void* nav[2] = {((void* (*)(int))g_hud_code[8].at)(0), g_nav_obj};
+     int state = -1, seen = 0;
+     for (int i = 0; i < 2; ++i) {
+         if (!nav[i] || (i && nav[1] == nav[0])) continue;
+@@ -3990,10 +4011,40 @@ static HudAreas g_hud_own, g_hud_frames[2];        /* the frame for the guidance
+ static int g_hud_test = 0;                         /* 0 none, 1 to do, 2 on */
+ static long g_hud_test_at = 0;
+ static long g_hud_first_at = 0;                    /* the first command of this Connect; -1 looked at */
+-static void hud_forget() { g_hud_q.n = 0; g_hud_shown = 0; g_hud_kind = -1; g_hud_dist[0] = g_hud_unit[0] = 1; g_hud_dist[1] = g_hud_unit[1] = 0; }
++static volatile int g_hud_aa = 0;                  /* what is on show (or on its way) is Android Auto's */
++static void hud_forget() { g_hud_aa = 0; g_hud_q.n = 0; g_hud_shown = 0; g_hud_kind = -1; g_hud_dist[0] = g_hud_unit[0] = 1; g_hud_dist[1] = g_hud_unit[1] = 0; g_hud_road[0] = 1; g_hud_road[1] = 0; }
++/* ---- Android Auto's guidance (aa_guidance.h) ----
++ * AAPlugin's session has no tick of ours: a thread looks once a second whether its phone guides, and then runs hud_tick,
++ * and nothing else, on the HMI thread four times a second (aah_*, below hud_install). CarPlay's guidance goes first. */
++#include "aa_guidance.h"
++static const volatile AaNav* g_aah_shm = 0;
++static int aah_read(AaNav* a) {
++    if (!g_aah_shm) {
++        int fd = shm_open(AAG_NAME, 0 /* O_RDONLY */, 0);
++        if (fd < 0) return 0;                      /* no Android Auto session yet, or one without the guidance */
++        void* m = mmap(0, 4096, 0x100 /* QNX PROT_READ */, 1 /* MAP_SHARED */, fd, 0);
++        close(fd);
++        if (m == (void*)-1) return 0;
++        if (((const volatile AaNav*)m)->magic != AAG_MAGIC) { munmap(m, 4096); return 0; }
++        g_aah_shm = (const volatile AaNav*)m;
++    }
++    return aag_copy(g_aah_shm, a);
++}
++static int aah_alive() { AaNav a; return aah_read(&a) && aag_alive(&a, (unsigned)mono_ms()); }
++static int aah_guidance(struct cpl_guidance* g) {
++    AaNav a;
++    for (unsigned i = 0; i < sizeof *g; ++i) ((char*)g)[i] = 0;
++    return aah_read(&a) && aag_guidance(&a, (unsigned)mono_ms(), g);
++}
++/* The guidance to draw, 0 none. *aa: it is Android Auto's. */
++static int hud_source(struct cpl_guidance* g, int* aa) {
++    *aa = 0;
++    if (cicplay_guidance(g) && g->active && g_cp_busy && g_cp_busy()) return 1;
++    return *aa = aah_guidance(g);
++}
+ static int hud_needs_tick() {
+     struct cpl_guidance g;
+-    return g_hud_ok && (g_hud_shown || g_hud_q.n || g_hud_test || (cicplay_guidance(&g) && g.active));
++    return g_hud_ok && ((!g_hud_aa && (g_hud_shown || g_hud_q.n || g_hud_test)) || (cicplay_guidance(&g) && g.active));
+ }
+ /* The areas' numbers, from the memory of BMW's navigation (another process): only read, once per Connect, on a thread of
+  * its own. 0 not looked yet, 1 looking, 2 done. The object's place is kept for the next Connect. */
+@@ -4060,7 +4111,8 @@ static void* hud_look_thread(void*) {
+     else { g_hud_ok = 0; clog("cluster arrows: off, the cluster's areas were not found in BMW's navigation"); }
+     unsigned char mid[8] = {0}, size[8] = {0};
+     int middle = fd >= 0 && hud_peek(fd, HUDD_MIDDLE, mid, 8) == 8 && hud_middle_from(mid, &g_hud_at);
+-    if (fd >= 0 && hud_peek(fd, HUDD_SIZE, size, 8) == 8 && middle && own && o[HUDR_KIND] == 2) hud_square_from(size, &g_hud_at);
++    if (fd >= 0 && hud_peek(fd, HUDD_SIZE, size, 8) == 8 && middle && own &&
++        (o[HUDR_KIND] == 2 || (hud_word(size) == 126 && hud_word(size + 4) == 126))) hud_square_from(size, &g_hud_at);   /* E60's head-up display: kind 1 */
+     for (int i = 0; i < 2; ++i) { g_hud_frames[i].cx = g_hud_at.cx; g_hud_frames[i].cy = g_hud_at.cy; g_hud_frames[i].half = g_hud_at.half; }
+     g_hud_own = g_hud_at;
+     HudAddress bmw = {0, 0, 0, 0};
+@@ -4112,31 +4164,33 @@ static void* hud_after_thread(void*) {
+ static void hud_tick(long now) {
+     if (!g_hud_ok || g_hud_look != 2) return;
+     struct cpl_guidance g;
+-    int want = cicplay_guidance(&g) && g.active && g_cp_busy && g_cp_busy(), deg = 0;
++    int aa = 0, want = hud_source(&g, &aa), deg = 0;
+     int kind = want ? hud_kind(g.type, g.has_angle, g.angle, g.left_hand, &deg) : HUD_NOTHING;
+     if (kind == HUD_NOTHING) want = 0;
+     const HudAreas* use = &g_hud_own;
+     if (want) g_hud_test = 0;                              /* the phone's guidance goes first */
+-    if (g_hud_test == 1 && g_cp_busy && g_cp_busy() && !hud_bmw() && hud_proxy()) { g_hud_test = 2; g_hud_test_at = now; clog("cluster arrows: test starts"); }
++    if (g_hud_test == 1 && ((g_cp_busy && g_cp_busy()) || (aa = aah_alive()) != 0) && !hud_bmw() && hud_proxy()) { g_hud_test = 2; g_hud_test_at = now; g_hud_aa = aa; clog("cluster arrows: test starts"); }
+     if (g_hud_test == 1 && now - g_hud_test_at > 60000) { g_hud_test = 0; clog("cluster arrows: no test, the channel was not free for a minute"); }
+     if (g_hud_test == 2) {
+-        int frame = now - g_hud_test_at < HUD_TEST_MS ? 2 : now - g_hud_test_at < 2 * HUD_TEST_MS ? 1 : 0;
++        int frame = now - g_hud_test_at < HUD_TEST_MS ? (g_hud_frames[1].area ? 2 : 1) : now - g_hud_test_at < 2 * HUD_TEST_MS ? 1 : 0;
+         if (!frame) { g_hud_test = 0; clog("cluster arrows: test over"); if (g_hud_look == 2 && spawn(&hud_after_thread) != 0) clog("cluster arrows: state not read again"); }
+         else if (g_hud_frames[frame - 1].area) {
+             use = &g_hud_frames[frame - 1];
+             want = 1; kind = HUD_TURN; deg = frame == 2 ? -90 : 90; g.type = 0; g.unit = 1;
+-            g.distance[0] = (char)('0' + frame); g.distance[1] = 0;
++            g.distance[0] = (char)('0' + frame); g.distance[1] = 0; copy_str(g.road, g_hud_aa ? "Android Auto Test" : "CarPlay Test", sizeof g.road);
++            aa = g_hud_aa;
+         }
+     }
++    if (want) g_hud_aa = aa;
+     if (g_hud_at.area != use->area) {                      /* another frame: the one on show goes first */
+         if (g_hud_shown) want = 0;
+         else if (!g_hud_q.n) { g_hud_at = *use; if (g_logs) clog_val("cluster arrows: now in frame area", g_hud_at.area); }
+     }
+-    if (!want && !g_hud_shown && !g_hud_q.n) { hud_log(1); return; }
++    if (!want && !g_hud_shown && !g_hud_q.n) { g_hud_aa = 0; hud_log(1); return; }
+     static int checked = 0;
+     if (g_logs && !checked) {                              /* once: the channel's state, whatever BMW's guidance says */
+         checked = 1;
+-        char* p = (char*)((void* (*)(int))kHudCode1123B[0].at)(0);
++        char* p = (char*)((void* (*)(int))g_hud_code[0].at)(0);
+         char b[120]; unsigned n = put_str(b, 0, "cluster arrows: channel found="); n = put_int(b, n, p != 0);
+         if (p) {
+             int known = *(unsigned long*)p == g_hud_vptr;
+@@ -4161,8 +4215,15 @@ static void hud_tick(long now) {
+             char s[8]; hud_distance(s, g.distance);
+             if (g.type == 11) s[0] = 0;                    /* "start": the phone gives 0 or a few yards to the road, no turn to count down to */
+             const char* u = s[0] ? hud_unit(g.unit) : "";
++            char road[80]; hud_road_text(road, g.type, g.road);
++            if (HUD_ROAD && !str_eq(road, g_hud_road)) { hud_road(&g_hud_q, HUD_ROAD, road); copy_str(g_hud_road, road, sizeof g_hud_road); }
+             if (!str_eq(s, g_hud_dist) || !str_eq(u, g_hud_unit)) {        /* both: a new distance takes the unit off the display */
+-                hud_text(&g_hud_q, HUD_DIST, s); hud_text(&g_hud_q, HUD_UNIT, u);
++                if (HUD_UNIT) { hud_text(&g_hud_q, HUD_DIST, s); hud_text(&g_hud_q, HUD_UNIT, u); }
++                else {                                     /* no area for the unit: behind the number */
++                    char b[16]; unsigned n = put_str(b, 0, s);
++                    if (s[0]) { b[n++] = ' '; n = put_str(b, n, u); }
++                    b[n] = 0; hud_text(&g_hud_q, HUD_DIST, b);
++                }
+                 if (HUD_UNIT) hud_show(&g_hud_q, HUD_UNIT, 1);             /* as BMW's setDistance (0x089cbb18) */
+                 copy_str(g_hud_dist, s, sizeof g_hud_dist); copy_str(g_hud_unit, u, sizeof g_hud_unit);
+                 static int texts = 0;
+@@ -4170,7 +4231,7 @@ static void hud_tick(long now) {
+             }
+         } else {
+             hud_end(&g_hud_q);
+-            g_hud_shown = 0; g_hud_kind = -1; g_hud_dist[0] = g_hud_unit[0] = 1; g_hud_dist[1] = g_hud_unit[1] = 0;
++            g_hud_shown = 0; g_hud_kind = -1; g_hud_dist[0] = g_hud_unit[0] = 1; g_hud_dist[1] = g_hud_unit[1] = 0; g_hud_road[0] = 1; g_hud_road[1] = 0;
+             hud_log(1);
+         }
+     }
+@@ -4199,10 +4260,14 @@ static void hud_install(void* self) {
+     unsigned long* nt = (unsigned long*)dlsym(self, "_ZTVN14CPxyNavigation18CRG_GuidanceActiveE");
+     unsigned long* gt = (unsigned long*)dlsym(self, "_ZTV14CSvcPlatformHB");
+     unsigned long lo = (unsigned long)dlsym(self, "_btext"), hi = (unsigned long)dlsym(self, "_fini");
+-    int ok = vt && nt && gt && lo && hi > lo && (g_hud_slot || vt[11] == 0x08d0c960UL) && (g_hud_gate_slot || gt[18] == kHudCode1123B[9].at);
+-    for (unsigned i = 0; ok && i < IBA_N(kHudCode1123B); ++i)
+-        ok = hud_code_in(kHudCode1123B[i].at, kHudCode1123B[i].bytes, lo, hi) &&
+-             hud_fnv((const unsigned char*)kHudCode1123B[i].at, kHudCode1123B[i].bytes) == kHudCode1123B[i].fnv;
++    int ok = 0;
++    for (unsigned b = 0; !ok && b < IBA_N(kHudBuilds); ++b) {
++        const HudCode* c = kHudBuilds[b].code;
++        ok = vt && nt && gt && lo && hi > lo && (g_hud_slot || vt[11] == kHudBuilds[b].unknown) && (g_hud_gate_slot || gt[18] == c[9].at);
++        for (unsigned i = 0; ok && i < IBA_N(kHudCode1123B); ++i)
++            ok = hud_code_in(c[i].at, c[i].bytes, lo, hi) && hud_fnv((const unsigned char*)c[i].at, c[i].bytes) == c[i].fnv;
++        if (ok) { g_hud_code = c; clog("cluster arrows: code of"); clog(kHudBuilds[b].name); }
++    }
+     ok = ok && hud_code_in(iba_a(0x08d1ae64UL), 4, lo, hi);
+     if (ok && !g_hud_slot) { g_hud_orig = vt[11]; g_hud_slot = vt + 11; *g_hud_slot = (unsigned long)&cpl_hud_unknown; }
+     if (ok && !g_hud_gate_slot) { g_hud_gate_orig = gt[18]; g_hud_gate_slot = gt + 18; *g_hud_gate_slot = (unsigned long)&cpl_hud_gate; }
+@@ -4214,9 +4279,77 @@ static void hud_install(void* self) {
+     if (g_hud_own.area) g_hud_at = g_hud_own; else g_hud_own = g_hud_at;
+     if (ok && g_hud_look != 1) { g_hud_look = 1; if (spawn(&hud_look_thread) != 0) g_hud_look = 2; }
+ }
++/* ---- the tick for Android Auto ----
++ * A job of its own on HmiMain's executor, as iba_queue's: only hud_tick runs in it, nothing of CarPlay's display. Not
++ * queued while CarPlay's worker ticks (it draws Android Auto's guidance too), nor while the last one has not run. */
++static unsigned long g_aah_run[16], g_aah_vt[12];
++static volatile int g_aah_pending = 0, g_aah_installed = 0;
++static void aah_cb(void* epoch, int, void* runnable) {
++    int ok = (unsigned long)epoch == g_iba_epoch && !auto_is_shutdown() && runnable == (void*)g_aah_run &&
++             pthread_self() == g_hmi_tid && ((IbaCurrentPU)iba_a(0x08d5c528UL))() == g_iba_pu;
++    if (ok && !g_aah_installed) {                      /* once a session of Android Auto, as keys_install in CarPlay's */
++        g_aah_installed = 1;
++        if (!g_hud_ok) { clog("cluster arrows: for Android Auto"); hud_install(dlopen(0, 2)); }
++        else g_hud_test = g_hud_test ? g_hud_test : file_exists(CPL_ARROWTEST_ON);
++        g_hud_test_at = g_hud_test == 1 ? mono_ms() : g_hud_test_at;
++    }
++    if (ok) hud_tick(mono_ms());
++    g_aah_pending = 0;
++}
++static int aah_queue() {
++    typedef int (*Add)(void*, void*, void*, int, void*);
++    int id = -1;
++    pthread_mutex_lock(g_iba_queue_mtx);
++    for (unsigned i = 0; i < 16; ++i) g_aah_run[i] = 0;
++    for (unsigned i = 0; i < 12; ++i) g_aah_vt[i] = (unsigned long)&iba_run_noop;
++    g_aah_run[0] = (unsigned long)g_aah_vt;
++    g_aah_pending = 1;
++    id = ((Add)iba_a(0x08d5f9a4UL))(iba_off(g_iba_pu, g_iba_pu_exec), (void*)g_iba_epoch, (void*)&aah_cb, 0, (void*)g_aah_run);
++    if (id == -1) g_aah_pending = 0;
++    pthread_mutex_unlock(g_iba_queue_mtx);
++    return id != -1;
++}
++/* Whether a tick is due: guidance to show, something of ours to take away, or the test. */
++static int aah_due(int alive) {
++    struct cpl_guidance g;
++    if (alive && !g_aah_installed) return 1;
++    return g_hud_ok && ((g_hud_aa && (g_hud_shown || g_hud_q.n)) || (alive && (g_hud_test || aah_guidance(&g))));
++}
++static volatile int g_aah_thread = 0;
++static void* aah_thread(void*) {
++    int was = 0, refused = 0, late = 0; long since = 0;
++    while (g_app && !auto_is_shutdown()) {
++        int alive = aah_alive(), quick = 0;
++        if (alive != was) {
++            was = alive;
++            clog(alive ? "cluster arrows: Android Auto's session is there" : "cluster arrows: Android Auto's session is over");
++            if (alive) g_aah_installed = 0;
++        }
++        if (g_aah_pending) {
++            quick = 1;
++            if (!late && mono_ms() - since > 15000) { late = 1; clog("cluster arrows: the job for Android Auto has waited 15 s"); }
++        } else if (aah_due(alive)) {
++            quick = 1; late = 0; since = mono_ms();
++            if (!auto_busy_control() && !aah_queue()) { quick = 0; if (!refused) { refused = 1; clog("cluster arrows: the HMI executor refused the job for Android Auto"); } }
++        }
++        struct timespec t = {quick ? 0 : 1, quick ? 250000000 : 0};
++        nanosleep(&t, 0);
++    }
++    g_aah_thread = 0;
++    return 0;
++}
++/* From the auto-open thread, each pass: needs the switches, the HmiMain profile and its executor. */
++static void aah_start() {
++    if (g_aah_thread || !g_iba_marshal_ok || !g_iba_queue_ready || !g_auto_ready || auto_is_shutdown() || !iba_profile_select()) return;
++    if (!file_exists(CPL_ARROWS_ON) || file_exists(CPL_AA_ARROWS_OFF)) return;
++    g_aah_thread = 1;
++    if (spawn(&aah_thread) != 0) g_aah_thread = 0;
++    else clog("cluster arrows: waiting for Android Auto's guidance");
++}
++
+ /* Session end: the phone's guidance is over (cicplay), one more tick takes the arrow away. The wrapped entry stays: answers
+  * may still come, and it only counts. */
+-static void hud_restore() { if (g_hud_shown || g_hud_q.n) hmi_post(JOB_VOICE); }
++static void hud_restore() { if ((g_hud_shown || g_hud_q.n) && !g_hud_aa) hmi_post(JOB_VOICE); }
+ 
+ /* ---- steering-wheel single-button hooks (CPTTButton1 + CTelephoneButton) ----
+  * Both proxies share the same SH4 handler layout (ptt_scan.h, no build table):
+@@ -6124,6 +6257,7 @@ static void hmi_ao_loop(volatile int* quit_flag) {
+         }
+         /* after this pass's Connect: the database lookup must not delay it */
+         mme_pass(on, watching);
++        aah_start();
+         ao_wait(st == AO_WAIT && on && !watching && !usb_ms, watching && !ao_settled(armed, usb_ms), armed, usb_ms);
+     }
+     mme_stop("plugin quit");
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index ed380fe..d1c0d99 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -18,16 +18,17 @@
+  * guidance (setRouteGuideState, 0x089ca224: the arrow areas' visibility, then 20E from frame 1 to frame 2) and the first one,
+  * which has the next street too, only close to a turn, or always if so coded; it draws each arrow into both. other: the
+  * frame that is not used, 0 if there is only one. cx, cy: the picture's middle. */
+-struct HudAreas { unsigned char area, dist, unit, a, b, colour; short cx, cy; unsigned char other, half; };
+-static HudAreas g_hud_at = {1, 13, 14, 4, 5, 2, 59, 42, 0, 38};
++struct HudAreas { unsigned char area, dist, unit, a, b, colour; short cx, cy; unsigned char other, half, road; };   /* road: the next street, 0 if none */
++static HudAreas g_hud_at = {1, 13, 14, 4, 5, 2, 59, 42, 0, 38, 0};
+ #define HUD_AREA g_hud_at.area
+ #define HUD_DIST g_hud_at.dist
+ #define HUD_UNIT g_hud_at.unit
++#define HUD_ROAD g_hud_at.road
+ #define HUD_BUF_A g_hud_at.a
+ #define HUD_BUF_B g_hud_at.b
+ /* BMW's renderer object (CPRgsHUDRenderer in CicHighEceUsaSecond B1107-501-1123B), found by its three vtable pointers. */
+ enum { HUDR_BYTES = 3684, HUDR_VPTR = 0x09ad6238, HUDR_VPTR24 = 0x09ad63ec, HUDR_VPTR76 = 0x09ad6418,
+-       HUDR_KIND = 2948, HUDR_FRAME = 2988, HUDR_DIST = 2996, HUDR_UNIT = 3000, HUDR_ICON1 = 3004, HUDR_ICON2 = 3008,
++       HUDR_KIND = 2948, HUDR_FRAME = 2988, HUDR_ROAD = 2992, HUDR_DIST = 2996, HUDR_UNIT = 3000, HUDR_ICON1 = 3004, HUDR_ICON2 = 3008,
+        HUDR_FRAME2 = 3032, HUDR_DIST2 = 3036, HUDR_UNIT2 = 3040, HUDR_ICON2_1 = 3044, HUDR_ICON2_2 = 3048,
+        HUDR_TIMING = 3680 /* 2: coded to stay in frame 1 */ };
+ static unsigned hud_word(const unsigned char* p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+@@ -78,11 +79,13 @@ static int hud_areas_from(const unsigned char* o, int frame, HudAreas* to) {
+     to->area = (unsigned char)v[0]; to->a = (unsigned char)v[3]; to->b = (unsigned char)v[4];
+     to->dist = (unsigned char)(v[1] < 256 ? v[1] : 0); to->unit = (unsigned char)(v[2] < 256 ? v[2] : 0);
+     to->other = (unsigned char)(o[HUDR_KIND] == 2 && other < 256 && other != v[0] ? other : 0);
++    unsigned road = frame == 2 ? 0 : hud_word(o + HUDR_ROAD);
++    to->road = (unsigned char)(o[HUDR_KIND] == 1 && road < 256 ? road : 0);     /* tried with the E60's head-up display only */
+     to->colour = o[HUDR_KIND] == 2 ? 4 : 2;        /* with a head-up display BMW draws in 4, else in 2 */
+     return 1;
+ }
+ enum { HUD_X0 = 48, HUD_X1 = 124, HUD_Y0 = 37, HUD_Y1 = 107 };
+-enum { HUD_MAX_POLY = 14, HUD_MAX_CMD = 48, HUD_CMD_BYTES = 40 };
++enum { HUD_MAX_POLY = 14, HUD_MAX_CMD = 48, HUD_CMD_BYTES = 80 };
+ 
+ struct HudPoly { int n; short xy[16]; };
+ struct HudPicture { int n; HudPoly p[HUD_MAX_POLY]; };
+@@ -284,19 +287,137 @@ static void hud_text(HudQueue* q, unsigned area, const char* s) {
+     for (int i = 0; s[i] && i < 8; ++i) hud_u16(c, (unsigned char)s[i]);
+     hud_u16(c, 0);
+ }
++/* ---- the street's area ----
++ * Two lines. The HUD goes on to the second one at a space only; what is too wide for a line is cut at its edge (seen in an
++ * E60, 22 Dec 2026: of a word with 14 letters the last one was missing). So the name is laid out here, with widths near
++ * those of that font: a long word is parted with a hyphen, "STRASSE" becomes "STR." if it does not fit otherwise. */
++enum { HUD_LINE = 9055, HUD_ROAD_MAX = 36 };       /* a line's width in 1/1000 of the letters' size; characters in all */
++static int hud_width(unsigned c) {
++    static const short up[26] = {722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611};
++    if (c >= 'A' && c <= 'Z') return up[c - 'A'];
++    if (c == ' ' || c == '.' || c == ',' || c == '/' || c == '\'') return 278;
++    if (c == '-' || c == '(' || c == ')') return 333;
++    if (c >= '0' && c <= '9') return 556;
++    return 778;
++}
++static int hud_vowel(unsigned c) { return c == 'A' || c == 'E' || c == 'I' || c == 'O' || c == 'U' || c == 'Y' || c == 0xc4 || c == 0xd6 || c == 0xdc; }
++/* Where to part a word of n letters, of which at most "most" fit on the line: before a consonant with a vowel behind it. */
++static int hud_part(const unsigned short* w, int n, int most) {
++    if (most > n - 2) most = n - 2;
++    for (int i = most; i >= 3 && i > most - 6; --i) {
++        if (hud_vowel(w[i])) continue;
++        int v = i + 1;
++        if ((w[i] == 'T' || w[i] == 'C' || w[i] == 'P') && w[v] == 'H') ++v;       /* th, ch, ph stay together */
++        else if (w[i] == 'S' && w[v] == 'C' && v + 1 < n && w[v + 1] == 'H') { v += 2; if (v + 1 < n && !hud_vowel(w[v])) ++v; }   /* sch, schw */
++        if ((w[i] == 'C' && w[i - 1] == 'S') || (w[i - 1] == 'H' && w[i - 2] == 'C' && w[i - 3] == 'S' && w[i] != 'H')) continue;
++        if (w[i] == 'H' && (w[i - 1] == 'T' || w[i - 1] == 'C' || w[i - 1] == 'P')) continue;
++        if (w[i] == 'K' && w[i - 1] == 'C') continue;
++        if (v < n && hud_vowel(w[v])) return i;
++    }
++    return most;
++}
++static int hud_is_street(const unsigned short* w, int n) {
++    static const char t[8] = "STRASSE";
++    if (n < 7) return 0;
++    for (int i = 0; i < 7; ++i) if (w[n - 7 + i] != (unsigned char)t[i]) return 0;
++    return 1;
++}
++/* shorten: STR.; part: also a word that would fit on the second line. in: capitals; out: at most HUD_ROAD_MAX characters in at most two lines. Returns their number; *cut: something is missing. */
++static int hud_lay(const unsigned short* in, int n, int shorten, int part, unsigned short* out, int* cut) {
++    int o = 0, line = 0, used = 0, i = 0, joined = 0;
++    *cut = 0;
++    while (i < n) {
++        while (i < n && in[i] == ' ') { ++i; joined = 0; }
++        if (i >= n) break;
++        unsigned short w[72]; int m = 0;
++        while (i < n && in[i] != ' ' && m < 64) { w[m++] = in[i++]; if (w[m - 1] == '-') break; }     /* a hyphen: may go on below */
++        if (shorten && hud_is_street(w, m)) { w[m - 4] = '.'; m -= 3; }                               /* ..STR. */
++        int next_joined = w[m - 1] == '-' && i < n && in[i] != ' ';
++        const unsigned short* p = w;
++        while (m) {
++            int wide = 0, fit = 0, sep = used && !joined ? hud_width(' ') : 0;
++            for (int k = 0; k < m; ++k) { wide += hud_width(p[k]); if (used + sep + wide + hud_width('-') <= HUD_LINE) fit = k + 1; }
++            if (used + sep + wide <= HUD_LINE) {
++                if (o + m + 1 > HUD_ROAD_MAX) { *cut = 1; return o; }
++                if (sep) out[o++] = ' ';
++                for (int k = 0; k < m; ++k) out[o++] = p[k];
++                used += sep + wide; m = 0;
++            } else if (line == 0 && (used || wide <= HUD_LINE) && !(part && fit >= 4 && m - fit >= 2)) {
++                if (o + 1 > HUD_ROAD_MAX) { *cut = 1; return o; }
++                out[o++] = ' '; line = 1; used = 0; joined = 0;
++            } else if (line == 0) {                          /* one word, wider than the line or than what is left of it */
++                if (o + (sep != 0) + fit + 2 > HUD_ROAD_MAX) { *cut = 1; return o; }
++                if (sep) out[o++] = ' ';
++                int at = hud_is_street(p, m) && fit >= m - 7 && m - 7 >= 3 ? m - 7 : hud_part(p, m, fit);
++                for (int k = 0; k < at; ++k) out[o++] = p[k];
++                if (out[o - 1] != '-') out[o++] = '-';
++                out[o++] = ' '; p += at; m -= at; line = 1; used = 0; joined = 0;
++            } else {                                         /* no room left: as much as fits, and a point */
++                *cut = 1;
++                if (fit >= 3 && o + fit + 2 <= HUD_ROAD_MAX) {
++                    if (sep) out[o++] = ' ';
++                    for (int k = 0; k < fit; ++k) out[o++] = p[k];
++                    out[o++] = '.';
++                }
++                return o;
++            }
++        }
++        joined = next_joined;
++    }
++    return o;
++}
++/* A street name (UTF-8) in capitals, as BMW writes it there. */
++static void hud_road(HudQueue* q, unsigned area, const char* s) {
++    if (!area) return;
++    unsigned short in[72], out[HUD_ROAD_MAX + 4];
++    int n = 0, cut = 0;
++    const unsigned char* p = (const unsigned char*)s;
++    while (*p && n < 70) {
++        unsigned v = *p++;
++        if (v >= 0xc0) {
++            unsigned more = v >= 0xf0 ? 3 : v >= 0xe0 ? 2 : 1;
++            v &= 0x3f >> more;
++            while (more-- && (*p & 0xc0) == 0x80) v = v << 6 | (*p++ & 0x3f);
++        }
++        if (v == 0xdf) { in[n++] = 'S'; v = 'S'; }
++        else if ((v >= 'a' && v <= 'z') || (v >= 0xe0 && v <= 0xfe && v != 0xf7)) v -= 32;
++        if (v < 32 || v == 0xa0 || v > 0xffff) v = ' ';
++        in[n++] = (unsigned short)v;
++    }
++    int m = hud_lay(in, n, 0, 0, out, &cut);
++    if (cut) m = hud_lay(in, n, 1, 0, out, &cut);
++    if (cut) m = hud_lay(in, n, 1, 1, out, &cut);
++    if (cut && m && out[m - 1] == '-') out[m - 1] = '.';
++    HudCmd* c = hud_cmd(q, 0x210, area);
++    hud_u8(c, 0);
++    for (int i = 0; i < m; ++i) hud_u16(c, out[i]);
++    hud_u16(c, 0);
++}
++/* At a roundabout the way out's number in front of the street. to: at least 80 bytes. */
++static void hud_road_text(char* to, int type, const char* road) {
++    int n = 0, x = type >= 28 && type <= 46 ? type - 27 : 0;
++    static const char t[] = ". Ausfahrt ";
++    if (x) {
++        if (x > 9) to[n++] = '1';
++        to[n++] = (char)('0' + x % 10);
++        for (int i = 0; t[i]; ++i) to[n++] = t[i];
++    }
++    for (int i = 0; road[i] && n < 79; ++i) to[n++] = road[i];
++    to[n] = 0;
++}
+ static void hud_switch(HudQueue* q, unsigned from, unsigned to) { hud_u16(hud_cmd(q, 0x20e, from), (int)to); }
+ /* The frame comes up, as BMW's does when a guidance starts: the first arrow area off, the second on, both empty, then the
+  * frame instead of the other one. The second arrow area is the one on show then. */
+ static void hud_begin(HudQueue* q) {
+     hud_clear(q, HUD_BUF_A); hud_clear(q, HUD_BUF_B);
+     hud_show(q, HUD_BUF_A, 0); hud_show(q, HUD_BUF_B, 1);
+-    hud_show(q, HUD_DIST, 1); hud_show(q, HUD_UNIT, 1);
++    hud_show(q, HUD_DIST, 1); hud_show(q, HUD_UNIT, 1); hud_show(q, HUD_ROAD, 1);
+     if (g_hud_at.other) hud_switch(q, g_hud_at.other, HUD_AREA);
+     hud_show(q, HUD_AREA, 1);
+ }
+ static void hud_end(HudQueue* q) {
+     hud_clear(q, HUD_BUF_A); hud_clear(q, HUD_BUF_B);
+-    hud_text(q, HUD_DIST, ""); hud_text(q, HUD_UNIT, "");
++    hud_text(q, HUD_DIST, ""); hud_text(q, HUD_UNIT, ""); hud_text(q, HUD_ROAD, "");
+     hud_show(q, HUD_AREA, 0);
+ }
+ /* Draws into the buffer that is not shown, then shows it. Returns the buffer shown. */
+-- 
+2.43.0
+

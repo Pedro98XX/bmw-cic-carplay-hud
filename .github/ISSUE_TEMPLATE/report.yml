@@ -46,13 +46,13 @@ body:
     id: version
     attributes:
       label: Version dieses Projekts / Version of this project
-      placeholder: v1.1
+      placeholder: v1.1 / v1.2
     validations:
       required: true
   - type: input
     id: phone
     attributes:
-      label: iPhone, iOS und Karten-App / iPhone, iOS and maps app
+      label: Handy, Version und Karten-App / Phone, version and maps app
       placeholder: iPhone 17, iOS 27.2, Apple Maps
   - type: textarea
     id: what

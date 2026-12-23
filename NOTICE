@@ -1,12 +1,19 @@
-bmw-cic-carplay-hud
+bmw-cic-hud-carplay (formerly bmw-cic-carplay-hud)
 Copyright (C) 2026 the contributors of this repository
 
 The patches change CPL-CIC_Plugin (https://github.com/wdijahah/bmw-cic-mmi, directory cpl/),
 Copyright (C) 2026 CPL-CIC_Plugin contributors, licensed under the GNU General Public License,
 version 3. These changes are under the same licence (LICENSE).
 
-patches/0001-cluster-arrows-m-zeb-PR36.patch is the unchanged commit 6dcd3c5 by m-zeb
-(https://github.com/wdijahah/bmw-cic-mmi/pull/36).
+patches/v1.1/0001-cluster-arrows-m-zeb-PR36.patch is the unchanged commit 6dcd3c5 by m-zeb
+(https://github.com/wdijahah/bmw-cic-mmi/pull/36). patches/v1.2/0001 is his work, put onto 2026.12.19-pr2.
+
+The addresses for B1107-501-1123S come from isaacrivas10, and so does the drawing of the gauge, which
+he allowed to be used here under GPL-3.0 (23 December 2026).
+
+The folder androidauto/ and the file androidauto-hud-v1.2.zip are NOT under GPL-3.0: they change
+AAPlugin by josemalm32 and are under the PolyForm Noncommercial License 1.0.0, see androidauto/NOTICE.md.
+They are a separate library; the two parts only share a small memory area with the guidance.
 
 The commands of the drawing terminal follow the documentation in JayJay3071/nbt-android-auto.
 

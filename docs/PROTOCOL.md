@@ -67,3 +67,15 @@ repeat this with your own sender programs in a car.
 Apple Maps sends the iAP2 messages `0x5201` (state, distance, next maneuver) and `0x5202` (maneuvers with kind, street and
 angle). In the recordings, `0x5201` came about once a second, even at standstill. The longest gap during guidance was
 4 seconds.
+
+## Data from the Android phone (v1.2)
+
+On the navigation channel, Google Maps and Waze send the status (`0x8003`), the next turn (`0x8004`) and then the distance to
+it (`0x8005`). From logs of an E61, found by [seriyodessit](https://github.com/seriyodessit/bmw-cic-androidauto):
+
+- The distance comes up to 2 seconds after the new turn. Until then we show none instead of the old one.
+- At a roundabout, the side is the direction around it, not the side of the exit.
+- "Straight on" with a different angle contradicts itself and gets no arrow.
+- Waze can be silent for up to a minute.
+
+`libcicaa.so` puts the data into the shared memory `/cicaa_nav`, `libcicplay.so` reads it there and draws.

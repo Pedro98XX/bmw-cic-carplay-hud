@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 17:55:15 +0100
+Subject: [PATCH] Load libcicplay at every start, for the head-up display
+
+---
+ cpl/src/plugin/CPPlugin.cpp | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/cpl/src/plugin/CPPlugin.cpp b/cpl/src/plugin/CPPlugin.cpp
+index 1ac3956..cf871aa 100644
+--- a/cpl/src/plugin/CPPlugin.cpp
++++ b/cpl/src/plugin/CPPlugin.cpp
+@@ -392,6 +392,11 @@ static void sh_location_activate(void* app) {
+     if (g_vd.ok && app) g_vd.activate(static_cast<bmw::PluginApp*>(app), DATA_LOCATION, true);
+ }
+ 
++/* The head-up display's part of libcicplay also draws Android Auto's guidance, so the library is loaded at every CIC start,
++ * whatever Auto-open says: here another name is looked at, a file nothing makes in normal use. libcicplay reads the real
++ * switch (autostart.off) itself, and its button sets it. After a crash of an automatic start nothing is loaded, as before. */
++#undef CPL_AUTO_OFF
++#define CPL_AUTO_OFF CPL_DIR "/autostart.hud"
+ /* ---------------- libcicplay HMI runtime binding ---------------- */
+ static const cpl_hmi_ops* sh_hmi = 0;
+ typedef void (*HmiLangFn)(int);
+-- 
+2.43.0
+

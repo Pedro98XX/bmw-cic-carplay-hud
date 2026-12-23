@@ -3,10 +3,17 @@
 *[Deutsch](EINBAU.md)*
 
 **CarPlay must already be installed and working.** You need the stick you installed CarPlay with, the one from
-[bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi/releases), version **2026.12.16**. Your `MFI` folder with your own identity is already on it.
+[bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi/releases), with your own identity in the `MFI` folder.
 
-v1.1 is made for exactly this CarPlay version. With a **2026.12.19 pre-release** it does not work, CarPlay then says
-[Unsupported Install](#carplay-says-unsupported-install).
+**Which file?** Each one is made for exactly one CarPlay version:
+
+| Your CarPlay version | File | Status |
+|---|---|---|
+| **2026.12.16** | `carplay-hud-v1.1.zip` | tested on the road in an E60 |
+| **2026.12.19-pr2** | `carplay-hud-v1.2.zip` | pre-release, only checked on a PC, **not in any car yet** |
+
+If they do not match, CarPlay says [Unsupported Install](#carplay-says-unsupported-install). Neither file is made for
+other versions such as 2026.12.19-pr1.
 
 ## 1. Does your car fit?
 
@@ -14,6 +21,7 @@ v1.1 is made for exactly this CarPlay version. With a **2026.12.19 pre-release**
 |---|---|
 | `B1107-501-1121A` | tested in an E60 with the factory HUD |
 | `B1107-501-1123B` | the check should pass, **not** tested with a head-up display |
+| `B1107-501-1123S` | from v1.2 on, for example F10, F13, F30 with CIC. **Not** tested in a car |
 | any other | stays off. The version would have to be added first |
 
 The check in the plugin decides, not this table. The head-up display has to be a factory one.
@@ -25,14 +33,37 @@ the install menu; the version is then in `CICVER/L6Version.txt`. Never pass on `
 ## 2. Installation
 
 1. **Backup:** copy everything on your CarPlay stick to a folder on your PC. You need it for the way back.
-2. Download [`carplay-hud-v1.1.zip`](https://github.com/Pedro98XX/bmw-cic-carplay-hud/releases/download/V1.1/carplay-hud-v1.1.zip) and unpack it.
-3. Copy the contents to the stick and let them **overwrite** existing files. This replaces `CPL/libcicplay.so` and
-   `CPLSET/switches.list` and adds `CPLSET/arrows.on`. Everything else stays, including your `MFI` folder.
+2. Download the file that fits and unpack it: [`carplay-hud-v1.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.1/carplay-hud-v1.1.zip) or
+   [`carplay-hud-v1.2.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.2/carplay-hud-v1.2.zip).
+3. Copy the contents to the stick and let them **overwrite** existing files. This replaces `CPL/libcicplay.so`, with
+   v1.2 also `CPL/CPPlugin.so`, and `CPLSET/switches.list`, and adds `CPLSET/arrows.on`. Everything else stays, including your `MFI` folder.
 4. Park the car, disconnect the phone and let the head unit start up completely. Then plug the stick into the USB port.
 5. If the install menu comes up, choose **Update CarPlay**. Without the menu it runs by itself.
 6. Wait until the head unit has restarted. Leave the ignition and the stick alone until then.
 
-## 3. Does it work?
+**F model with v1.2:** for the street name in the head-up display, also put a file `street.on` containing `1` into `CPLSET` on the
+stick. This has not been tested in any car yet. The E60 does not need it.
+
+## 3. Android Auto in the head-up display (v1.2 only)
+
+Only needed if you also have Android Auto on the CIC. You need:
+
+- section 2 done with **v1.2**. The CarPlay part does the drawing, you do not need an iPhone for this
+- [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto/releases) in exactly version **1.1.3**, installed and working
+
+How to do it:
+
+1. Back up the contents of your Android Auto stick to your PC.
+2. Download [`androidauto-hud-v1.2.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.2/androidauto-hud-v1.2.zip) and unpack it.
+3. Copy the contents to the **Android Auto stick** and let them overwrite. Only `AAP/libcicaa.so` is replaced.
+4. Park the car, disconnect the phone, let the head unit start up completely, plug the stick in and wait until the head unit has
+   restarted.
+5. Connect the Android phone and start a route in Google Maps or Waze.
+
+To switch off Android Auto's arrows: put a file `aaarrows.off` containing `1` into `CPLSET` on the CarPlay stick and update CarPlay. To
+go back completely: copy the old `AAP/libcicaa.so` from your backup to the Android Auto stick and plug it in.
+
+## 4. Does it work?
 
 - Connect CarPlay and start a route in Apple Maps. Arrow, street and distance show up in the head-up display.
 - BMW's own navigation must not have an active route, because it has priority.
@@ -42,8 +73,8 @@ To test without a route, see `arrowtest.on` in the [README](../README.md#switch-
 
 ### CarPlay says "Unsupported Install"
 
-The CarPlay version on your CIC and `CPL/libcicplay.so` from this project do not match, for example because a 2026.12.19
-pre-release is installed. To fix it:
+The CarPlay version on your CIC and `CPL/libcicplay.so` from this project do not match. Take the file that belongs to
+your CarPlay version, see the table at the top. Or go back to the tested version:
 
 1. Copy the complete CarPlay **2026.12.16** from the [bmw-cic-mmi releases](https://github.com/wdijahah/bmw-cic-mmi/releases) to the
    stick, together with your own `MFI` folder.
@@ -51,14 +82,15 @@ pre-release is installed. To fix it:
 3. Then copy the contents of `carplay-hud-v1.1.zip` to the same stick and install again.
 
 If you want to keep your CarPlay version, go back to its own `CPL/libcicplay.so` as described under
-[Way back](#4-way-back). CarPlay then works as before, without the head-up display.
+[Way back](#5-way-back). CarPlay then works as before, without the head-up display.
 
-## 4. Way back
+## 5. Way back
 
 **Switch off the HUD only:** delete `CPLSET/arrows.on` from the stick and keep `switches.list`. Plug the stick in, choose
 **Update CarPlay**, then restart the head unit by hand. CarPlay goes on working as usual.
 
-**Back to the original CarPlay:** delete `CPLSET/arrows.on` and copy the old `CPL/libcicplay.so` from your backup to the stick.
+**Back to the original CarPlay:** delete `CPLSET/arrows.on` and copy the old `CPL/libcicplay.so` from your backup to the stick,
+with v1.2 also the old `CPL/CPPlugin.so`.
 Then choose **Update CarPlay** as for the installation.
 
 **Remove CarPlay completely:** choose **Uninstall CarPlay** in the install menu, or use the `cic_cpl-recovery` stick from the
