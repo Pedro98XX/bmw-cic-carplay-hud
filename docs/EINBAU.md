@@ -81,9 +81,30 @@ aktualisieren. Ganz zurück: die alte `AAP/libcicaa.so` aus der Sicherung auf de
 
 Ohne Route testen: siehe `arrowtest.on` in der [README](../README.md#einschalten).
 
+### HUD richtig codieren (E60, E61, E63, E64)
+
+Bei einem Auto mit nachgerüstetem CIC stand im HUD-Steuergerät der falsche Wert. Danach kam der Testpfeil, nur durch das Codieren,
+ohne eine andere Datei von hier. So prüfst und änderst du es mit NCS Expert:
+
+1. Das Steuergerät **HUD** mit dem Job `coapiReadSgGetFswPsw` auslesen
+2. Die `FSW_PSW.TRC` aus dem WORK-Ordner sichern und eine Kopie davon `FSW_PSW.MAN` nennen
+3. In der MAN alle Zeilen drin lassen und nur diese Werte prüfen:
+
+   | Wert | Richtig für Europa | Hinweis |
+   |---|---|---|
+   | `NAVI_AUSSTATTUNG` | `low_guiding` | `high_guiding` nimmt BMW nur für Japan, Korea, China und Taiwan. Damit bleibt das HUD dunkel |
+   | `M_SPORT_HUD` | `nicht_aktiv` | Außer beim M5 und M6, nur die haben ab Werk eine M-Ansicht. Zum Testen reicht es, die normale Ansicht zu nehmen |
+
+4. Mit `SG_CODIEREN` codieren, danach die Zündung aus- und wieder einschalten
+5. Im CIC muss `HEADUP_DISPLAY = aktiv` und `GUIDING_KOMBI_HUD = rueko_mit_hud` stehen. In den iDrive-Einstellungen vom HUD muss
+   die Navigation angehakt sein
+
+Codieren machst du auf eigenes Risiko. Heb die gesicherte TRC auf, damit kommst du zurück.
+
 ### CarPlay läuft, aber das HUD bleibt dunkel
 
-1. Prüfe die Codierung vom **HUD-Steuergerät** (E60/E61/E63/E64, NCS Expert): `NAVI_AUSSTATTUNG` muss `low_guiding` sein.
+1. Prüfe die Codierung vom **HUD-Steuergerät** (E60/E61/E63/E64, NCS Expert): `NAVI_AUSSTATTUNG` muss `low_guiding` sein, siehe
+   [HUD richtig codieren](#hud-richtig-codieren-e60-e61-e63-e64).
    `high_guiding` nimmt BMW nur für Japan, Korea, China und Taiwan, das HUD antwortet dann auf keinen Navi-Befehl. Bei einem
    Tester war das der Grund und nicht der fehlende Freischaltcode (FSC), anders als hier vorher stand. Nimm außerdem die normale
    Ansicht statt der M-Ansicht und setz in den iDrive-Einstellungen vom HUD den Haken bei Navigation. Starte dann eine Route im

@@ -81,9 +81,30 @@ go back completely: copy the old `AAP/libcicaa.so` from your backup to the Andro
 
 To test without a route, see `arrowtest.on` in the [README](../README.md#switch-it-on).
 
+### Coding the head-up display correctly (E60, E61, E63, E64)
+
+In a car with a retrofitted CIC the HUD module had the wrong value. After that the test arrow came up, by the coding alone, without
+another file from here. How to check and change it with NCS Expert:
+
+1. Read the **HUD** module with the job `coapiReadSgGetFswPsw`
+2. Back up `FSW_PSW.TRC` from the WORK folder and name a copy of it `FSW_PSW.MAN`
+3. Keep all lines in the MAN file and check only these values:
+
+   | Value | Right for Europe | Note |
+   |---|---|---|
+   | `NAVI_AUSSTATTUNG` | `low_guiding` | BMW uses `high_guiding` only for Japan, Korea, China and Taiwan. With it the display stays dark |
+   | `M_SPORT_HUD` | `nicht_aktiv` | Except in the M5 and M6, only they have an M view from the factory. For a test it is enough to use the normal view |
+
+4. Code it with `SG_CODIEREN`, then switch the ignition off and on again
+5. The CIC needs `HEADUP_DISPLAY = aktiv` and `GUIDING_KOMBI_HUD = rueko_mit_hud`. In the iDrive settings of the head-up display,
+   navigation has to be ticked
+
+Coding is at your own risk. Keep the backup of the TRC file, it is your way back.
+
 ### CarPlay works, but the head-up display stays dark
 
-1. Check the coding of the **HUD module** (E60/E61/E63/E64, NCS Expert): `NAVI_AUSSTATTUNG` must be `low_guiding`. BMW uses
+1. Check the coding of the **HUD module** (E60/E61/E63/E64, NCS Expert): `NAVI_AUSSTATTUNG` must be `low_guiding`, see
+   [coding the head-up display correctly](#coding-the-head-up-display-correctly-e60-e61-e63-e64). BMW uses
    `high_guiding` only for Japan, Korea, China and Taiwan; the display then answers none of the navigation's commands. This
    was the reason in one tester's car, not the missing activation code (FSC) as this page said before. Also use the normal view, not
    the M view, and tick navigation in the iDrive settings of the head-up display. Then start a route in **BMW's navigation**, if yours is

@@ -114,7 +114,8 @@ Für v1.4 nur ein installiertes und laufendes AAPlugin 1.1.3 und Punkt 3. Für v
 2. **Eine eigene MFi-Identität.** Hier sind keine Zertifikate und keine Schlüssel enthalten. Bitte auch nicht per
    Issue danach fragen
 3. **Ein richtig codiertes HUD.** Beim E60/E61/E63/E64 muss im HUD-Steuergerät `NAVI_AUSSTATTUNG = low_guiding` stehen;
-   `high_guiding` nimmt BMW nur für Japan, Korea, China und Taiwan. Mit dem falschen Wert bleibt das HUD dunkel. Ein nicht
+   `high_guiding` nimmt BMW nur für Japan, Korea, China und Taiwan. Mit dem falschen Wert bleibt das HUD dunkel
+   ([so prüfst du es](docs/EINBAU.md#hud-richtig-codieren-e60-e61-e63-e64)). Ein nicht
    freigeschaltetes BMW-Navi (FSC) war bei dem betroffenen Tester nicht der Grund, anders als hier vorher stand: Nach dem
    Umcodieren kam der Testpfeil, obwohl die Navigation im CIC ausgegraut ist. Er hat dabei eine Testversion benutzt; v1.3 und
    v1.4 sind ohne freigeschaltetes Navi noch nicht geprüft
@@ -300,7 +301,8 @@ For v1.4 only an installed and working AAPlugin 1.1.3 and point 3. For v1.1 to v
    there
 2. **Your own MFi identity.** No certificates or keys are included here. Please do not open issues asking for them
 3. **A correctly coded head-up display.** In an E60/E61/E63/E64 the HUD module needs `NAVI_AUSSTATTUNG = low_guiding`; BMW uses
-   `high_guiding` only for Japan, Korea, China and Taiwan. With the wrong value the head-up display stays dark. A BMW navigation
+   `high_guiding` only for Japan, Korea, China and Taiwan. With the wrong value the head-up display stays dark
+   ([how to check it](docs/INSTALL.md#coding-the-head-up-display-correctly-e60-e61-e63-e64)). A BMW navigation
    that is not activated (FSC) was not the reason in that tester's car, unlike this page said before: after the recoding the
    test arrow came up although the navigation is greyed out on his CIC. He used a test build; v1.3 and v1.4 have not been
    checked without an activated navigation yet
