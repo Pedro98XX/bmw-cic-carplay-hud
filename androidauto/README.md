@@ -1,4 +1,4 @@
-# Android Auto im Head-up-Display / in the head-up display (v1.2, v1.3)
+# Android Auto im Head-up-Display / in the head-up display (v1.2 to v1.4)
 
 **Deutsch:** Diese Patches ändern [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto) 1.1.3 von josemalm32. `libcicaa.so`
 fragt damit beim Handy die Navigation ab und legt Abbiegung, Straße und Entfernung in den gemeinsamen Speicher `/cicaa_nav`.
@@ -7,6 +7,9 @@ Gezeichnet wird vom CarPlay-Teil dieses Projekts. Ohne die Datei `arrows.on` von
 **English:** These patches change [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto) 1.1.3 by josemalm32. With them
 `libcicaa.so` asks the phone for its navigation and puts turn, street and distance into the shared memory `/cicaa_nav`. The
 CarPlay part of this project does the drawing. Without CarPlay's file `arrows.on` it asks for nothing.
+
+**v1.4** (`androidauto-hud-only`) bringt dieselbe `libcicaa.so` mit und zeichnet ohne CarPlay. **v1.4** contains the same `libcicaa.so` and
+draws without CarPlay.
 
 ```sh
 git clone --recursive https://github.com/josemalm32/bmw-cic-androidauto

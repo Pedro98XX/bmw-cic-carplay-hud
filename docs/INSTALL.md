@@ -2,7 +2,9 @@
 
 *[Deutsch](EINBAU.md)*
 
-**CarPlay must already be installed and working.** You need the stick you installed CarPlay with, the one from
+**No CarPlay, only Android Auto?** Then only [section 6](#6-android-auto-only-without-carplay-v14) is for you.
+
+**For everything else CarPlay must already be installed and working.** You need the stick you installed CarPlay with, the one from
 [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi/releases), with your own identity in the `MFI` folder.
 
 **Which file?** Each one is made for exactly one CarPlay version:
@@ -21,7 +23,7 @@ other versions such as 2026.12.19-pr1.
 |---|---|
 | `B1107-501-1121A` | tested in an E60 with the factory HUD, and in an E70 with v1.2 according to a report |
 | `B1107-501-1123B` | the check should pass, **not** tested with a head-up display |
-| `B1107-501-1123S` | from v1.2 on, for example F10, F13, F30 with CIC. **Not** tested in a car |
+| `B1107-501-1123S` | from v1.2 on, for example F10, F13, F30 with CIC. v1.4 works in an F13 according to a report, **not** tested with CarPlay yet |
 | any other | stays off. The version would have to be added first |
 
 A CIC of the "Asn" variant (for example from the Middle East) has a different navigation program. The head-up display stays off there even
@@ -91,7 +93,7 @@ To test without a route, see `arrowtest.on` in the [README](../README.md#switch-
 
 ### CarPlay says "Unsupported Install"
 
-The CarPlay version on your CIC and `CPL/libcicplay.so` from this project do not match. Take the file that belongs to
+**If CarPlay is gone from the menu after the restart, check the same thing first:** v1.3 on top of CarPlay 2026.12.16 does not match. The CarPlay version on your CIC and `CPL/libcicplay.so` from this project do not match. Take the file that belongs to
 your CarPlay version, see the table at the top. Or go back to the tested version:
 
 1. Copy the complete CarPlay **2026.12.16** from the [bmw-cic-mmi releases](https://github.com/wdijahah/bmw-cic-mmi/releases) to the
@@ -115,3 +117,33 @@ Then choose **Update CarPlay** as for the installation.
 [bmw-cic-mmi releases](https://github.com/wdijahah/bmw-cic-mmi/releases). This also deletes settings and pairing.
 
 **Restart the head unit by hand:** hold the volume knob for about 25 seconds.
+
+## 6. Android Auto only, without CarPlay (v1.4)
+
+For a CIC that only has Android Auto. You do not need CarPlay, an iPhone or MFi files. If you have CarPlay, use
+[section 2](#2-installation) and [section 3](#3-android-auto-in-the-head-up-display-from-v12-on) instead.
+
+**What you need**
+
+- CIC HIGH with HmiMain `B1107-501-1121A`, `-1123B` or `-1123S`. `-1123B` is not confirmed in a car yet
+- the factory head-up display, and BMW's own navigation shows its arrows in it (activation codes, FSC)
+- [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto/releases) in exactly version **1.1.3**, installed and working
+
+**Installation**
+
+1. Download [`androidauto-hud-only-v1.4.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.4.zip) and unpack it.
+2. Copy the contents to an empty FAT32 stick. Do not use your Android Auto stick, files on it would be overwritten. `copie_scr.sh` must be in the
+   main folder.
+3. Park the car, disconnect the phone, ignition or engine on, and wait about 2 minutes until the CIC has started completely.
+4. Plug the stick in. "ANDROID AUTO - INSTALLING..." shows up on the screen, then the CIC restarts by itself. Leave the stick and the ignition alone
+   until then. If it says "INSTALL FAILED", the reason is on the screen and the car stays as it was.
+5. Take the stick out, connect Android Auto and start a route in Google Maps. After a cold start it can take up to 3 minutes.
+
+The Multimedia menu now has **HUD Android Auto**. There you set the bar, the street name for F models and the logs. The last lines say what the
+current status is, for example "BMW's navigation is active and goes first".
+
+**Logs:** tick "Write logs", drive, plug the stick in again. They are then in `HUDLOGS`. Look through them before you pass them on, they can contain
+street names.
+
+**Way back:** put an empty file `REMOVE.txt` into the main folder of the stick and plug it in. Do this before you install CarPlay or another
+version of AAPlugin, too.

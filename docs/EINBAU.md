@@ -2,7 +2,9 @@
 
 *[English](INSTALL.md)*
 
-**CarPlay muss schon installiert sein und laufen.** Du brauchst den Stick, mit dem du CarPlay installiert hast, also den aus
+**Kein CarPlay, nur Android Auto?** Dann gilt nur [Punkt 6](#6-nur-android-auto-ohne-carplay-v14).
+
+**Für alles andere muss CarPlay schon installiert sein und laufen.** Du brauchst den Stick, mit dem du CarPlay installiert hast, also den aus
 [bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi/releases), wo dein Ordner `MFI` mit deiner eigenen Identität schon drauf liegt.
 
 **Welche Datei?** Jede ist genau für eine CarPlay-Version gebaut:
@@ -21,7 +23,7 @@ Passt beides nicht zusammen, meldet CarPlay [Installation passt nicht](#carplay-
 |---|---|
 | `B1107-501-1121A` | im E60 mit Werks-HUD getestet, im E70 laut Rückmeldung mit v1.2 |
 | `B1107-501-1123B` | Prüfung sollte bestehen, mit Head-up-Display **nicht** getestet |
-| `B1107-501-1123S` | ab v1.2, zum Beispiel F10, F13, F30 mit CIC. **Nicht** im Auto getestet |
+| `B1107-501-1123S` | ab v1.2, zum Beispiel F10, F13, F30 mit CIC. Mit v1.4 läuft es laut Rückmeldung in einem F13, mit CarPlay noch **nicht** getestet |
 | andere | bleibt aus. Dafür müsste die Version erst ergänzt werden |
 
 CICs der Variante „Asn“ (zum Beispiel aus dem Nahen Osten) haben ein anderes Navi-Programm. Dort bleibt das HUD aus, auch wenn die
@@ -91,7 +93,8 @@ Ohne Route testen: siehe `arrowtest.on` in der [README](../README.md#einschalten
 
 ### CarPlay meldet „Installation passt nicht“
 
-Auf Englisch heißt die Meldung „Unsupported Install“. Die CarPlay-Version im Navi und die `CPL/libcicplay.so` aus diesem Projekt
+Auf Englisch heißt die Meldung „Unsupported Install“. **Ist CarPlay nach dem Neustart ganz aus dem Menü verschwunden, prüfe zuerst
+dasselbe:** v1.3 über CarPlay 2026.12.16 passt nicht zusammen. Die CarPlay-Version im Navi und die `CPL/libcicplay.so` aus diesem Projekt
 passen nicht zusammen. Nimm die Datei, die laut Tabelle oben zu deiner CarPlay-Version gehört. Oder geh auf die getestete
 Version zurück:
 
@@ -115,3 +118,33 @@ auf den Stick, bei v1.3 auch die alten `CPL/CPPlugin.so` und `CPL/CPPlugin.xml`.
 [Releases von bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi/releases) benutzen. Das löscht auch Einstellungen und Kopplung.
 
 **Navi von Hand neu starten:** den Lautstärkeknopf etwa 25 Sekunden gedrückt halten.
+
+## 6. Nur Android Auto, ohne CarPlay (v1.4)
+
+Für ein CIC, auf dem nur Android Auto läuft. CarPlay, ein iPhone und MFi-Dateien brauchst du nicht. Hast du CarPlay drauf, nimm
+stattdessen [Punkt 2](#2-einbau) und [Punkt 3](#3-android-auto-im-hud-ab-v12).
+
+**Voraussetzungen**
+
+- CIC HIGH mit HmiMain `B1107-501-1121A`, `-1123B` oder `-1123S`. `-1123B` ist noch nicht im Auto bestätigt
+- Head-up-Display ab Werk, und das BMW-Navi zeigt seine Pfeile darin (Freischaltung, FSC)
+- [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto/releases) in genau der Version **1.1.3** ist installiert und läuft
+
+**Einbau**
+
+1. Lade [`androidauto-hud-only-v1.4.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.4.zip) herunter und entpacke es.
+2. Kopiere den Inhalt auf einen leeren FAT32-Stick. Nimm nicht deinen Android-Auto-Stick, sonst wird dort etwas überschrieben. `copie_scr.sh`
+   muss in der obersten Ebene liegen.
+3. Auto abstellen, Handy trennen, Zündung oder Motor an und etwa 2 Minuten warten, bis das CIC ganz hochgefahren ist.
+4. Stick einstecken. Auf dem Schirm steht „ANDROID AUTO – INSTALLING…“, danach startet das CIC von selbst neu. Stick und Zündung bis dahin
+   nicht anfassen. Bei „INSTALL FAILED“ steht der Grund dabei, das Auto bleibt dann, wie es war.
+5. Stick abziehen, Android Auto verbinden und in Google Maps eine Route starten. Nach einem Kaltstart kann es bis zu 3 Minuten dauern.
+
+Unter Multimedia gibt es jetzt **HUD Android Auto**. Dort stellst du den Balken, den Straßennamen für F-Modelle und die Logs ein. Die letzten
+Zeilen zeigen, woran es gerade liegt, zum Beispiel „BMW-Navigation ist aktiv und hat Vorrang“.
+
+**Logs:** „Logs schreiben“ ankreuzen, fahren, Stick wieder einstecken. Sie liegen dann in `HUDLOGS`. Vor dem Weitergeben durchsehen, darin können
+Straßennamen stehen.
+
+**Rückweg:** Eine leere Datei `REMOVE.txt` in die oberste Ebene des Sticks legen und einstecken. Mach das auch, bevor du CarPlay oder eine andere
+Version von AAPlugin installierst.

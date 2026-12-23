@@ -1,0 +1,599 @@
+From ece117c93147079611b1fea53790fbdd8d730196 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 20:11:44 +0100
+Subject: [PATCH] Head-up display only, for Android Auto without CarPlay
+ (CPL_HUD_ONLY)
+
+---
+ cpl/installer/hud_only_copie_scr.plain.sh | 253 ++++++++++++++++++++++
+ cpl/src/plugin/CPPlugin-hud.xml           |  77 +++++++
+ cpl/src/plugin/CPPlugin.cpp               |  15 ++
+ cpl/src/plugin/cpl_hmi.cpp                | 107 +++++++++
+ cpl/tools/build.py                        |   9 +-
+ 5 files changed, 459 insertions(+), 2 deletions(-)
+ create mode 100644 cpl/installer/hud_only_copie_scr.plain.sh
+ create mode 100644 cpl/src/plugin/CPPlugin-hud.xml
+
+diff --git a/cpl/installer/hud_only_copie_scr.plain.sh b/cpl/installer/hud_only_copie_scr.plain.sh
+new file mode 100644
+index 0000000..0e0fe73
+--- /dev/null
++++ b/cpl/installer/hud_only_copie_scr.plain.sh
+@@ -0,0 +1,253 @@
++#!/bin/ksh
++# "HUD Android Auto" for the BMW CIC HIGH (encoded as /fs/usb0/copie_scr.sh): turn arrows of Android Auto in BMW's own
++# head-up display, WITHOUT CarPlay. Plug the stick in when the CIC has started completely.
++#
++# Needs AAPlugin 1.1.3. Installs, only where different:
++#   HDD   /mnt/hbdebug/cpl : libcicplay.so (the drawing part), CPPlugin.xml (the page), arrows.on, logs.on, hudonly.txt
++#   flash /mnt/EFS_RO/Hmi/data/ro/Plugins/CPL : CPPlugin.so, CPPlugin.manifest
++#   HDD   /mnt/hbdebug/aap/libcicaa.so : AAPlugin's 1.1.3 library with the phone's guidance, only over the original one
++# Nothing is changed when AAPlugin 1.1.3 is not found, or when CarPlay is installed.
++# A file whose name begins with REMOVE on the stick: everything goes back to how it was.
++# The report is on the stick only: HUDINSTALL.TXT. Logs of the last drives: HUDLOGS/<n>/.
++# GPL-3.0. dspload and libcicaa.so are AAPlugin's (PolyForm Noncommercial 1.0.0).
++# The CIC's ksh has aliases such as stop and r: none of them here.
++unalias -a 2>/dev/null
++PATH=/bin:/usr/bin:/sbin:/usr/sbin:/opt/bin:/mnt/EFS_RO/opt/bin:/mnt/EFS_RO/bin:/proc/boot
++export PATH
++umask 022
++USB=/fs/usb0
++for C in "${0%/*}" /fs/usb0 /fs/usb1 /fs/usb2 /mnt/usb0 /mnt/usb1 /fs/umass0 /fs/umass1 /mnt/umass0 /mnt/umass1; do
++    [ -d "$C/HUD" ] && { USB=$C; break; }
++done
++PAY="$USB/HUD"
++AAN="$USB/HUD-AA"
++LOG="$USB/HUDINSTALL.TXT"
++CDIR=/mnt/hbdebug/cpl
++ADIR=/mnt/hbdebug/aap
++PLUG=/mnt/EFS_RO/Hmi/data/ro/Plugins
++CTARGET="$PLUG/CPL"
++MARK="$CDIR/hudonly.txt"
++V=/tmp/hud_dspload
++[ -d "$PAY" ] || exit 0
++VER=
++[ -f "$USB/VERSION" ] && read VER <"$USB/VERSION"
++echo "HUD Android Auto ${VER:-(no VERSION)}" >"$LOG" || exit 80
++exec >>"$LOG" 2>&1
++flush() {
++    /bin/sync 2>/dev/null
++    sync 2>/dev/null
++}
++# On the screen: AAPlugin's aapsplash. It wants the folder AAP on the stick, reads this file and ends by itself.
++prog() { echo "$*" >/tmp/aap_progress; }
++halt_with() { # halt_with CODE TEXT: nothing more is changed
++    echo "STOPPED: $2"
++    case "$1" in
++    0) prog "100 NOTHING TO REMOVE" ;;
++    81) prog "ERR A FILE IS MISSING ON THE STICK" ;;
++    84) prog "ERR NOT ENOUGH ROOM ON THE CIC" ;;
++    90) prog "ERR CARPLAY IS INSTALLED - USE CARPLAY-HUD" ;;
++    91) prog "ERR ANDROID AUTO NOT FOUND" ;;
++    92) prog "ERR NEEDS AAPLUGIN 1.1.3" ;;
++    *) prog "ERR CODE $1 - SEE HUDINSTALL.TXT" ;;
++    esac
++    flush
++    sleep 4
++    exit "$1"
++}
++prog "2 HEAD-UP DISPLAY"
++if [ -f "$USB/AAP/aapsplash" ]; then
++    cp "$USB/AAP/aapsplash" /tmp/aapsplash && chmod 755 /tmp/aapsplash && {
++        LD_LIBRARY_PATH=/usr/lib:/lib:/lib/dll:/proc/boot:$LD_LIBRARY_PATH /tmp/aapsplash </dev/null >/dev/null 2>&1 &
++        echo "SCREEN_STARTED"
++    }
++fi
++cp "$AAN/dspload" "$V" && chmod 755 "$V" || halt_with 81 "NO_HELPER"
++"$V" verify "$V" "$AAN/dspload" || halt_with 81 "HELPER_BAD"
++CHANGED=0
++# inst SRC DST MODE: only if different, checked, in one step
++inst() {
++    if "$V" verify "$2" "$1"; then
++        echo "SAME $2"
++        return 0
++    fi
++    rm -f "$2.new"
++    if cp "$1" "$2.new" && "$V" verify "$2.new" "$1" && chmod "$3" "$2.new" && mv -f "$2.new" "$2" && "$V" verify "$2" "$1"; then
++        echo "INSTALLED $2"
++        CHANGED=1
++        return 0
++    fi
++    rm -f "$2.new"
++    echo "WRITE_FAILED $2"
++    return 1
++}
++gone() { # gone FILE...
++    for G in "$@"; do
++        [ -f "$G" ] || continue
++        rm -f "$G" && { echo "REMOVED $G"; CHANGED=1; } || { echo "REMOVE_FAILED $G"; BAD=1; }
++    done
++}
++flash_rw() { mount -uw /mnt/EFS_RO || mount -u -w /dev/fs0p3 /mnt/EFS_RO; }
++flash_ro() {
++    flush
++    mount -ur /mnt/EFS_RO || mount -u -r /dev/fs0p3 /mnt/EFS_RO
++    flush
++}
++reboot_or_not() {
++    flush
++    if [ "$CHANGED" = 1 ]; then
++        echo "$1 REBOOTING"
++        prog "100 DONE - RESTARTING CIC"
++        flush
++        sleep 4
++        "$V" sysreboot
++    else
++        echo "$1 NOTHING_CHANGED NO_REBOOT"
++        prog "100 ALREADY UP TO DATE - LOGS SAVED"
++    fi
++    flush
++}
++[ -f "$ADIR/hmi_profile.txt" ] && { read HP <"$ADIR/hmi_profile.txt"; echo "HMI_PROFILE $HP"; }
++
++# ---- logs of the last drives: to the stick, then off the CIC ----
++prog "10 SAVING LOGS"
++L=
++for F in "$CDIR"/logs/*; do
++    [ -f "$MARK" ] && [ -f "$F" ] || continue
++    if [ -z "$L" ]; then
++        [ -d "$USB/HUDLOGS" ] || mkdir "$USB/HUDLOGS" || break
++        for N in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
++            [ -d "$USB/HUDLOGS/$N" ] && continue
++            mkdir "$USB/HUDLOGS/$N" && L="$USB/HUDLOGS/$N"
++            break
++        done
++        [ -n "$L" ] || { echo "LOGS_NO_FOLDER (30 already there)"; break; }
++    fi
++    cp "$F" "$L/${F##*/}" && "$V" verify "$L/${F##*/}" "$F" && rm -f "$F" && echo "LOG_COPIED HUDLOGS/${L##*/}/${F##*/}" || echo "LOG_KEPT ${F##*/}"
++done
++
++# ---- whose is it? ----
++OTHERS="$CDIR/auxsrc $CDIR/mfi/identity.pk8"
++[ -f "$MARK" ] || OTHERS="$OTHERS $CDIR/libcicplay.so $CTARGET/CPPlugin.so"
++for F in $OTHERS; do
++    [ -f "$F" ] && halt_with 90 "CARPLAY_IS_INSTALLED ($F). This package is for cars without CarPlay. Use carplay-hud instead. Nothing was changed."
++done
++
++# ---- the way back ----
++REMOVE=
++for F in "$USB"/[Rr][Ee][Mm][Oo][Vv][Ee]*; do
++    [ -f "$F" ] && REMOVE=1
++done
++if [ -n "$REMOVE" ]; then
++    [ -f "$MARK" ] || halt_with 0 "NOT_INSTALLED, nothing to remove"
++    BAD=0
++    "$V" verify "$ADIR/libcicaa.so" "$AAN/libcicaa.so" && { inst "$AAN/original/libcicaa.so" "$ADIR/libcicaa.so" 644 || BAD=1; }
++    if [ -d "$CTARGET" ]; then
++        flash_rw || halt_with 85 "REMOUNT_FAILED"
++        gone "$CTARGET"/CPPlugin.so "$CTARGET"/CPPlugin.manifest "$CTARGET"/.CPPlugin.*
++        rm -r "$CTARGET" || BAD=1
++        flash_ro
++    fi
++    for ALT in /mnt/hbuser/*/ro/Plugins; do
++        [ -d "$ALT/CPL" ] && { gone "$ALT/CPL/CPPlugin.manifest"; rm -r "$ALT/CPL"; }
++    done
++    gone "$CDIR/libcicplay.so" "$CDIR/CPPlugin.xml" "$CDIR/arrows.on" "$CDIR/logs.on" "$CDIR/street.on" "$CDIR/arrows-bar.off"
++    [ "$BAD" = 0 ] && { gone "$MARK"; rm -r "$CDIR" && echo "REMOVED $CDIR"; }
++    ls -l "$PLUG" "$ADIR/libcicaa.so"
++    reboot_or_not REMOVED
++    exit 0
++fi
++
++# ---- AAPlugin 1.1.3? ----
++[ -f "$ADIR/libcicaa.so" ] || halt_with 91 "ANDROID_AUTO_NOT_FOUND. Install AAPlugin 1.1.3 first and check that it works. Nothing was changed."
++if "$V" verify "$ADIR/libcicaa.so" "$AAN/original/libcicaa.so"; then
++    echo "AAPLUGIN 1.1.3, original"
++elif "$V" verify "$ADIR/libcicaa.so" "$AAN/libcicaa.so"; then
++    echo "AAPLUGIN 1.1.3, with the head-up display"
++else
++    ls -l "$ADIR"
++    halt_with 92 "ANOTHER_ANDROID_AUTO_VERSION. This package is for the released AAPlugin 1.1.3 only. Nothing was changed."
++fi
++
++# ---- the drawing part and its page ----
++prog "30 COPYING FILES"
++for F in libcicplay.so CPPlugin.so CPPlugin.manifest CPPlugin.xml; do
++    [ -s "$PAY/$F" ] || halt_with 81 "MISSING_ON_STICK HUD/$F"
++done
++# One level at a time: the CIC's mkdir -p walks up to /mnt, which fails there.
++for D in "$CDIR" "$CDIR/logs"; do
++    [ -d "$D" ] || mkdir "$D" || halt_with 82 "NO_FOLDER $D"
++done
++echo "${VER:-hud}" >"$MARK" || halt_with 82 "NO_ROOM $MARK"
++inst "$PAY/libcicplay.so" "$CDIR/libcicplay.so" 644 || halt_with 82 "libcicplay.so"
++inst "$PAY/CPPlugin.xml" "$CDIR/CPPlugin.xml" 644 || halt_with 82 "CPPlugin.xml"
++if [ ! -f "$CDIR/arrows.on" ]; then
++    echo 1 >"$CDIR/arrows.on" && { echo "SET arrows.on"; CHANGED=1; }
++fi
++if [ -f "$PAY/logs.on" ] && [ ! -f "$CDIR/logs.on" ]; then
++    echo 1 >"$CDIR/logs.on" && { echo "SET logs.on"; CHANGED=1; }
++fi
++
++# ---- the plugin on the flash ----
++prog "60 INSTALLING THE PAGE"
++# The connector number decides whether HmiMain shows the page in its menu. AAPlugin's works in this car, so it is taken.
++MAN="$PAY/CPPlugin.manifest"
++ID=
++if [ -f "$PLUG/AAP/AAPlugin.manifest" ]; then
++    while read -r W; do
++        case "$W" in *"<id>"*) ID=${W#*<id>}; ID=${ID%%</id>*}; break ;; esac
++    done <"$PLUG/AAP/AAPlugin.manifest"
++fi
++case "$ID" in
++'' | *[!0-9]*) echo "CONNECTOR as on the stick" ;;
++*)
++    while IFS= read -r W; do
++        case "$W" in *"<id>"*) echo "${W%%<id>*}<id>$ID</id>${W#*</id>}" ;; *) echo "$W" ;; esac
++    done <"$MAN" >/tmp/hud_manifest
++    if grep "<id>$ID</id>" /tmp/hud_manifest >/dev/null && grep "</plugin>" /tmp/hud_manifest >/dev/null; then
++        MAN=/tmp/hud_manifest
++        echo "CONNECTOR $ID as AAPlugin"
++    else
++        echo "CONNECTOR as on the stick"
++    fi
++    ;;
++esac
++SAME=1
++"$V" verify "$CTARGET/CPPlugin.so" "$PAY/CPPlugin.so" || SAME=0
++"$V" verify "$CTARGET/CPPlugin.manifest" "$MAN" || SAME=0
++if [ "$SAME" = 0 ]; then
++    # free KB: the number just before the "nn%" column of df
++    FREE=
++    P=
++    for W in $(df -k "$PLUG" 2>/dev/null); do
++        case "$W" in *%) case "$P" in '' | *[!0-9]*) ;; *) FREE=$P ;; esac ;; esac
++        P=$W
++    done
++    echo "FLASH_FREE ${FREE:-?} KB"
++    [ -n "$FREE" ] && [ "$FREE" -lt 64 ] && halt_with 84 "NO_ROOM_ON_FLASH ($FREE KB free, 64 needed). The menu page was not installed."
++    flash_rw || halt_with 85 "REMOUNT_FAILED"
++    OK=1
++    [ -d "$CTARGET" ] || mkdir "$CTARGET" || OK=0
++    [ "$OK" = 1 ] && { inst "$PAY/CPPlugin.so" "$CTARGET/CPPlugin.so" 555 || OK=0; }
++    [ "$OK" = 1 ] && { inst "$MAN" "$CTARGET/CPPlugin.manifest" 555 || OK=0; }
++    if [ "$OK" = 0 ]; then
++        rm -f "$CTARGET/CPPlugin.so" "$CTARGET/CPPlugin.manifest" "$CTARGET"/CPPlugin.*.new
++        rm -r "$CTARGET"
++    fi
++    flash_ro
++    [ "$OK" = 1 ] || halt_with 85 "PLUGIN_WRITE_FAILED. Android Auto was not changed."
++fi
++for ALT in /mnt/hbuser/*/ro/Plugins; do
++    [ -d "$ALT" ] || continue
++    [ -d "$ALT/CPL" ] || mkdir "$ALT/CPL" || continue
++    inst "$MAN" "$ALT/CPL/CPPlugin.manifest" 644
++done
++
++# ---- last: Android Auto passes the phone's guidance on ----
++prog "85 ANDROID AUTO"
++inst "$AAN/libcicaa.so" "$ADIR/libcicaa.so" 644 || {
++    "$V" verify "$ADIR/libcicaa.so" "$AAN/original/libcicaa.so" || inst "$AAN/original/libcicaa.so" "$ADIR/libcicaa.so" 644
++    halt_with 86 "libcicaa.so"
++}
++ls -l "$CTARGET" "$CDIR" "$ADIR/libcicaa.so"
++reboot_or_not INSTALLED
++exit 0
+diff --git a/cpl/src/plugin/CPPlugin-hud.xml b/cpl/src/plugin/CPPlugin-hud.xml
+new file mode 100644
+index 0000000..101f7d4
+--- /dev/null
++++ b/cpl/src/plugin/CPPlugin-hud.xml
+@@ -0,0 +1,77 @@
++<?xml version='1.0' encoding='utf-8'?>
++<!-- Built without CarPlay (CPL_HUD_ONLY): one page for the head-up display. The ids are those of CPPlugin.xml, and all its
++     models stay: CPPlugin.so sends the texts of its other pages, too. -->
++<pluginApps>
++  <pluginApp applicationType="Multimedia" applicationWeight="0" text="HUD Android Auto">
++    <actions>
++      <hmiAction id="303" target="20" />
++      <raAction id="521" />
++      <raAction id="522" />
++      <raAction id="525" />
++    </actions>
++    <models>
++      <raDataModel id="382" />
++      <raDataModel id="386" />
++      <raDataModel id="395" />
++      <raDataModel id="396" />
++      <raDataModel id="397" />
++      <raDataModel id="398" />
++      <raDataModel id="399" />
++      <raDataModel id="440" />
++      <raDataModel id="441" />
++      <raDataModel id="442" />
++      <raDataModel id="443" />
++      <raDataModel id="444" />
++      <raDataModel id="445" />
++      <raDataModel id="446" />
++      <raDataModel id="447" />
++      <raDataModel id="448" />
++      <raDataModel id="449" />
++      <raListModel id="621" />
++      <raDataModel id="628" />
++      <raBoolModel id="629" value="FALSE" />
++      <raDataModel id="630" />
++      <raDataModel id="550" />
++      <raDataModel id="551" />
++      <raDataModel id="552" />
++      <raDataModel id="553" />
++      <raDataModel id="554" />
++      <raBoolModel id="560" value="FALSE" />
++      <raBoolModel id="561" value="FALSE" />
++      <raBoolModel id="562" value="FALSE" />
++      <raBoolModel id="563" value="FALSE" />
++      <raBoolModel id="564" value="FALSE" />
++      <raBoolModel id="565" value="FALSE" />
++      <raDataModel id="636" />
++      <raDataModel id="637" />
++      <raDataModel id="639" />
++      <raDataModel id="641" />
++      <raDataModel id="653" modelType="Info" />
++      <raDataModel id="654" />
++      <raDataModel id="656" />
++      <raDataModel id="657" />
++      <raDataModel id="661" modelType="Info" />
++      <raDataModel id="662" />
++      <raDataModel id="666" />
++      <raDataRequestModel id="430" modelType="vehicle.location" />
++      <raDataRequestModel id="431" modelType="mmi.language" />
++    </models>
++    <hmiStates>
++      <hmiState id="20" text="HUD Android Auto">
++        <components>
++          <checkbox id="21" action="525" model="562" textModel="554" text="Countdown bar" />
++          <checkbox id="22" action="522" model="561" textModel="552" text="Street name (F models)" />
++          <checkbox id="25" action="521" model="560" textModel="551" text="Write logs" />
++          <label id="27" text="" model="386">
++            <properties><property id="2" value="false" /></properties>
++          </label>
++          <label id="23" text="" model="382" />
++          <label id="24" text="" model="553" />
++        </components>
++      </hmiState>
++    </hmiStates>
++    <events>
++      <actionEvent id="406" action="303" />
++    </events>
++  </pluginApp>
++</pluginApps>
+diff --git a/cpl/src/plugin/CPPlugin.cpp b/cpl/src/plugin/CPPlugin.cpp
+index ca09712..4c3808f 100644
+--- a/cpl/src/plugin/CPPlugin.cpp
++++ b/cpl/src/plugin/CPPlugin.cpp
+@@ -430,6 +430,10 @@ static volatile int g_ao_quit = 0;
+ 
+ /* The status line while libcicplay is not loaded: the shim's own last text, or that it waits. */
+ static void sh_status_pre(void* app) {
++#ifdef CPL_HUD_ONLY
++    sh_ui(app, MODEL_STATUS, sh_own_status ? sh_own_status : " ");
++    return;
++#endif
+     char b[64];
+     b[cpl_word_put(b, 0, sizeof b, CPL_W_IDLE, sh_lang)] = 0;
+     sh_ui(app, MODEL_STATUS, sh_own_status ? sh_own_status : b);
+@@ -1218,6 +1222,17 @@ static int sh_auto_crash() {
+ }
+ 
+ static void* ao_thread(void*) {
++#ifdef CPL_HUD_ONLY
++    /* Only the head-up display: once HmiMain has started, the page and libcicplay; nothing of a CarPlay start. */
++    for (int i = 0; i < CPL_AUTO_DELAY_S && !g_ao_quit; ++i) sleep(1);
++    for (int failed = 0; !g_ao_quit && sh_app && (!sh_menu_loaded || !sh_hmi); sleep(1)) {
++        if (!sh_menu_loaded) { sh_menu_try_deferred(); if (!sh_menu_loaded) continue; }
++        if (!sh_hmi && !failed && !load_hmi(0)) { failed = 1; sh_clog("libcicplay not usable"); }
++        if (sh_hmi) break;
++    }
++    if (!g_ao_quit && sh_app && sh_hmi && sh_menu_loaded) sh_hmi->ao_loop(&g_ao_quit);
++    return 0;
++#endif
+     sh_auto_crash();   /* first: early_request() asks for nothing while the marker is there */
+     int early = early_request();   /* asks nothing (logged) while Auto-open is off */
+     int ptt_ok = ptt_stock_write();
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index 1914eff..f945de7 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -6225,8 +6225,68 @@ static void ao_wait(int for_usb, int for_settle, long armed, long usb_ms) {
+         if (for_usb ? file_exists(CPL_IO_USB) : ao_settled(armed, usb_ms)) return;
+     }
+ }
++#ifdef CPL_HUD_ONLY
++/* ---- built without CarPlay: only the head-up display, for Android Auto ----
++ * The same page number and ids (CPPlugin-hud.xml): street name (522), countdown bar (525), logging (521), the
++ * status line (382) and the version (553). Texts in the order of CPL_LANG_*. */
++enum { HO_WAIT, HO_READY, HO_DRAWS, HO_BMW, HO_NO_AREAS, HO_NOT_HERE, HO_OFF, HO_STREET, HO_BAR, HO_LOGS, HO_TEXTS };
++static const char* const kHudOnly[HO_TEXTS][CPL_LANGS] = {
++    {"Waiting for Android Auto", "Wartet auf Android Auto", "En attente d'Android Auto", "In attesa di Android Auto",
++     "Esperando Android Auto", "Wacht op Android Auto", "\xc3\x80 espera do Android Auto", "Oczekiwanie na Android Auto"},
++    {"Connected, start a route on the phone", "Verbunden, Route am Handy starten", "Connect\xc3\xa9, lancez un itin\xc3\xa9raire",
++     "Connesso, avvia un percorso", "Conectado, inicia una ruta", "Verbonden, start een route", "Ligado, inicie um percurso",
++     "Po\xc5\x82\xc4\x85" "czono, uruchom tras\xc4\x99"},
++    {"Guidance is in the head-up display", "Navigation l\xc3\xa4uft im Head-up-Display", "Guidage dans l'affichage t\xc3\xaate haute",
++     "Guida nell'head-up display", "Gu\xc3\xad" "a en el head-up display", "Navigatie in het head-up display",
++     "Navega\xc3\xa7\xc3\xa3o no head-up display", "Nawigacja na wy\xc5\x9bwietlaczu HUD"},
++    {"BMW's navigation is active and goes first", "BMW-Navigation ist aktiv und hat Vorrang", "La navigation BMW est prioritaire",
++     "La navigazione BMW ha la precedenza", "La navegaci\xc3\xb3n BMW tiene prioridad", "BMW-navigatie gaat voor",
++     "A navega\xc3\xa7\xc3\xa3o BMW tem prioridade", "Nawigacja BMW ma pierwsze\xc5\x84stwo"},
++    {"BMW's arrow areas not found", "BMW-Pfeilfelder nicht gefunden", "Zones de fl\xc3\xa8ches BMW introuvables",
++     "Aree frecce BMW non trovate", "No se encuentran las zonas de flechas BMW", "BMW-pijlvelden niet gevonden",
++     "Zonas de setas BMW n\xc3\xa3o encontradas", "Nie znaleziono p\xc3\xb3l strza\xc5\x82" "ek BMW"},
++    {"This CIC software is not supported", "Diese CIC-Software wird nicht unterst\xc3\xbctzt", "Logiciel CIC non pris en charge",
++     "Software CIC non supportato", "Software CIC no compatible", "Deze CIC-software wordt niet ondersteund",
++     "Software CIC n\xc3\xa3o suportado", "To oprogramowanie CIC nie jest obs\xc5\x82ugiwane"},
++    {"Switched off (arrows.on is missing)", "Ausgeschaltet (arrows.on fehlt)", "D\xc3\xa9sactiv\xc3\xa9 (arrows.on manque)", "Disattivato (manca arrows.on)",
++     "Desactivado (falta arrows.on)", "Uitgeschakeld (arrows.on ontbreekt)", "Desligado (falta arrows.on)", "Wy\xc5\x82\xc4\x85" "czone (brak arrows.on)"},
++    {"Street name (F models)", "Stra\xc3\x9f" "enname (F-Modelle)", "Nom de rue (mod\xc3\xa8les F)", "Nome via (modelli F)", "Nombre de calle (modelos F)",
++     "Straatnaam (F-modellen)", "Nome da rua (modelos F)", "Nazwa ulicy (modele F)"},
++    {"Countdown bar", "Countdown-Balken", "Barre de distance", "Barra distanza", "Barra de distancia", "Afstandsbalk", "Barra de dist\xc3\xa2ncia", "Pasek odleg\xc5\x82o\xc5\x9b" "ci"},
++    {"Write logs", "Logs schreiben", "\xc3\x89" "crire des journaux", "Scrivi log", "Escribir registros", "Logs schrijven", "Escrever registos", "Zapisuj logi"},
++};
++static const char* hud_only_text(int t) { return kHudOnly[t][g_lang > 0 && g_lang < CPL_LANGS ? g_lang : 0]; }
++/* Any thread: only reads. */
++static int hud_only_state() {
++    if (!file_exists(CPL_ARROWS_ON) || file_exists(CPL_AA_ARROWS_OFF)) return HO_OFF;
++    if (!g_iba_marshal_ok || !iba_profile_select()) return HO_NOT_HERE;
++    if (!aah_alive()) return HO_WAIT;
++    if (!g_aah_installed) return HO_READY;
++    if (!g_hud_ok) return g_hud_look_tries >= HUD_LOOK_TRIES ? HO_NO_AREAS : HO_NOT_HERE;
++    return g_hud_look == 3 ? HO_NO_AREAS : g_hud_why == 2 ? HO_BMW : g_hud_shown ? HO_DRAWS : HO_READY;
++}
++static void hud_only_status(void* app) { ui(app, MODEL_STATUS, hud_only_text(hud_only_state())); }
++static void hud_only_loop(volatile int* quit_flag) {
++    int last = -1, lang = -1;
++    clog("head-up display only, version " CPL_HUD_ONLY);
++    while (!(*quit_flag) && g_app) {
++        aah_start();
++        int st = hud_only_state();
++        if (st != last || g_lang != lang) {
++            if (st != last) { clog("state:"); clog(kHudOnly[st][0]); }
++            last = st; lang = g_lang;
++            hud_only_status(g_app);
++        }
++        sleep(1);
++    }
++}
++#endif
+ static void hmi_ao_loop(volatile int* quit_flag) {
+     if (!quit_flag || *quit_flag || !g_app) return;
++#ifdef CPL_HUD_ONLY
++    hud_only_loop(quit_flag);
++    return;
++#endif
+     g_ao_off = file_exists(CPL_AUTO_OFF);
+     g_ao_crash = file_exists(CPL_AUTO_MARK);
+     if (g_ao_crash) clog("auto-open: autostart.run is there (CPPlugin took it for a crash) -> off");
+@@ -6427,6 +6487,21 @@ static unsigned set_auto_why(char* b, unsigned n, unsigned cap) {
+     n = cpl_set_put(b, n, cap, w, g_lang);
+     return put_cap(b, n, cap, ")");
+ }
++#ifdef CPL_HUD_ONLY
++enum { HO_T_BAR = 562 };                                                   /* tick; the others are Settings' own */
++static void hud_only_row(void* app, int text, unsigned model, unsigned tick, int on) {
++    char b[96];
++    unsigned n = set_tick(app, tick, on, b, sizeof b);
++    b[put_cap(b, n, sizeof b, hud_only_text(text))] = 0;
++    ui(app, model, b);
++}
++static void set_send(void* app) {
++    hud_only_row(app, HO_STREET, SET_M_AUTO, SET_T_AUTO, file_exists(CPL_STREET_ON));
++    hud_only_row(app, HO_BAR, SET_M_DARK, HO_T_BAR, !file_exists(CPL_ARROWS_BAR_OFF));
++    hud_only_row(app, HO_LOGS, SET_M_LOGS, SET_T_LOGS, g_logs);
++    ui(app, SET_M_NOTE, "Version " CPL_HUD_ONLY);
++}
++#else
+ static void set_send(void* app) {
+     char b[200];
+     b[cpl_word_put(b, 0, sizeof b, CPL_W_BTN_SETTINGS, g_lang)] = 0;
+@@ -6444,6 +6519,7 @@ static void set_send(void* app) {
+     b[g_set_failed ? cpl_set_put(b, 0, sizeof b, CPL_S_NOT_SAVED, g_lang) : put_cap(b, 0, sizeof b, " ")] = 0;
+     ui(app, SET_M_NOTE, b);
+ }
++#endif
+ /* Called after every change, by the HMI thread and the auto-open thread: the one that sees another's change come in
+  * meanwhile sends again, so the page never keeps an older state. */
+ static volatile unsigned g_set_gen = 0;
+@@ -6493,6 +6569,22 @@ static void hmi_on_dark(void* app, int what) {
+ /* CPPlugin.so's onSetting: i 0..2 = action - 520, 3 = action 525. Returns 1 when CPPlugin.so is to switch logging (its
+  * file and flag). */
+ static int set_action(void* app, int i) {
++#ifdef CPL_HUD_ONLY
++    if (i == 1) return 1;         /* CPPlugin.so switches logging, then hmi_on_logs */
++    if (i == 2) {
++        int on = !file_exists(CPL_STREET_ON);
++        if (on) touch(CPL_STREET_ON, 1); else unlink(CPL_STREET_ON);
++        g_hud_street = file_exists(CPL_STREET_ON);
++        if (g_hud_ok && g_hud_look == 2) { g_hud_look = 1; if (spawn(&hud_look_thread) != 0) g_hud_look = 2; }   /* the street's area, or none */
++        clog_val("street name", g_hud_street);
++    } else if (i == 3) {
++        if (file_exists(CPL_ARROWS_BAR_OFF)) unlink(CPL_ARROWS_BAR_OFF); else touch(CPL_ARROWS_BAR_OFF, 1);
++        g_hud_bar_on = !file_exists(CPL_ARROWS_BAR_OFF);
++        clog_val("countdown bar", g_hud_bar_on);
++    }
++    set_show(app);
++    return 0;
++#endif
+     if (i == 0) {
+         set_read();
+         dark_set(dark_file());
+@@ -6521,6 +6613,13 @@ static void hmi_on_logs(void* app, int on) {
+     set_show(app);
+ }
+ static void hmi_on_page_open(void* app) {
++#ifdef CPL_HUD_ONLY
++    g_logs = file_exists(CPL_LOGS_ON);
++    g_set_shown = 1;
++    set_show(app);
++    hud_only_status(app);
++    return;
++#endif
+     status_resend(app);
+ }
+ /* ---- "Phones" pages: "Add a phone" and the list of the phones in the order they are called (bt_stack.c), the page of
+@@ -6826,15 +6925,19 @@ extern "C" const cpl_hmi_ops* cicplay_hmi_bind(const cpl_hmi_host* host) {
+ #ifndef CPL_HMI_HOST_TEST
+     hmi_bind_cicplay();
+     iba_capture_pu();
++#ifndef CPL_HUD_ONLY
+     meta_hmi_bind();
+     /* without popups.on nothing of HmiMain's is patched */
+     if (!g_fs.looked && file_exists(CPL_POPUPS_ON)) fs_lookup();
++#endif
+ #else
+     if (!g_iba_marshal_ok) iba_capture_pu();
+ #endif
+     /* A Bluetooth pairing waits for the code to be confirmed on the pairing page, which opens through the HMI executor.
+      * Without the executor the page cannot open: phones pair without a code, as before. */
++#ifndef CPL_HUD_ONLY
+     bt_phones_pairing_ui(g_iba_marshal_ok);
++#endif
+     if (!g_iba_marshal_ok) clog("pairing: no HMI executor, so no code page: Bluetooth pairs without a code");
+     return &kHmiOps;
+ }
+@@ -6851,6 +6954,10 @@ extern "C" void cicplay_hmi_lang(int cic_lang) {
+     void* app = g_app;
+     if (!app) return;
+     if (g_set_shown) set_show(app);
++#ifdef CPL_HUD_ONLY
++    hud_only_status(app);
++    return;
++#endif
+     status_resend(app);
+ }
+ 
+diff --git a/cpl/tools/build.py b/cpl/tools/build.py
+index 787bb33..c5b7b5d 100644
+--- a/cpl/tools/build.py
++++ b/cpl/tools/build.py
+@@ -234,6 +234,11 @@ def stub_lib(t, out, soname, names):
+     return out / soname
+ 
+ 
++# CPL_HUD_ONLY=<version>: CPPlugin.so and libcicplay.so without CarPlay, only the head-up display for Android Auto. Of the
++# output only these two files belong to it, with src/plugin/CPPlugin-hud.xml as CPPlugin.xml.
++HUD_ONLY = ['-DCPL_HUD_ONLY="%s"' % os.environ['CPL_HUD_ONLY']] if os.environ.get('CPL_HUD_ONLY') else []
++
++
+ def compile_all(t, srcs, obj, flags, deps=()):
+     """deps: headers outside the sources' own trees that every object depends on (a change rebuilds them all)."""
+     obj.mkdir(parents=True, exist_ok=True)
+@@ -392,7 +397,7 @@ def build_libcicplay(t, b, mbedtls):
+     hmi_o = b / 'obj/cicplay/plugin_cpl_hmi.o'
+     t.run('ntosh-g++-3.3.5', ['-m4', '-ml', '-D_QNX_SOURCE', '-fPIC', '-Os', '-fno-exceptions', '-fno-rtti',
+                               '-I' + rel(SRC / 'cic'), '-I' + rel(SRC / 'plugin'),
+-                              '-c', rel(SRC / 'plugin/cpl_hmi.cpp'), '-o', hmi_o])
++                              *HUD_ONLY, '-c', rel(SRC / 'plugin/cpl_hmi.cpp'), '-o', hmi_o])
+     objs.append(hmi_o)
+     objs += libgcc_sfuncs(t, b)
+     lib = b / 'libcicplay.so'
+@@ -413,7 +418,7 @@ def build_plugin(t, b):
+     stubs.mkdir(parents=True, exist_ok=True)
+     o = b / 'CPPlugin.o'
+     t.run('ntosh-g++-3.3.5', ['-m4', '-ml', '-fPIC', '-Os', '-fno-exceptions', '-fno-rtti', '-fcheck-new',
+-                              '-I' + rel(SRC / 'cic'), '-c', rel(SRC / 'plugin/CPPlugin.cpp'), '-o', o])
++                              '-I' + rel(SRC / 'cic'), *HUD_ONLY, '-c', rel(SRC / 'plugin/CPPlugin.cpp'), '-o', o])
+     libs = []
+     for p in json.loads((ROOT / 'tools/link_providers.json').read_text()):
+         if p['soname'] == 'libc.so.2':
+-- 
+2.43.0
+
