@@ -37,7 +37,7 @@ Ohne Protokoll geht es über **Extract FS0** im Installationsmenü, dann steht s
 ## 2. Einbau
 
 1. **Sicherung:** Kopiere den ganzen Inhalt deines CarPlay-Sticks in einen Ordner auf dem PC. Den brauchst du für den Rückweg.
-2. Lade die passende Datei herunter und entpacke sie: [`carplay-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.3/carplay-hud-v1.3.zip) oder
+2. Lade die passende Datei herunter und entpacke sie: [`carplay-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.3.zip) oder
    [`carplay-hud-v1.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.1/carplay-hud-v1.1.zip).
 3. Kopiere den Inhalt auf den Stick und lass vorhandene Dateien **überschreiben**. Ersetzt werden `CPL/libcicplay.so`,
    bei v1.3 auch `CPL/CPPlugin.so` und `CPL/CPPlugin.xml`, und `CPLSET/switches.list`, neu ist `CPLSET/arrows.on`. Alles andere bleibt, auch dein Ordner `MFI`.
@@ -63,7 +63,7 @@ Nur nötig, wenn du auch Android Auto auf dem CIC hast. Voraussetzungen:
 So geht es:
 
 1. Sichere den Inhalt deines Android-Auto-Sticks auf dem PC.
-2. Lade [`androidauto-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.3/androidauto-hud-v1.3.zip) herunter und entpacke es.
+2. Lade [`androidauto-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-v1.3.zip) herunter und entpacke es.
 3. Kopiere den Inhalt auf den **Android-Auto-Stick** und lass überschreiben. Ersetzt wird nur `AAP/libcicaa.so`.
 4. Auto abstellen, Handy trennen, Navi ganz hochfahren lassen, Stick einstecken und warten, bis das Navi neu gestartet ist.
 5. Android-Handy anstecken und in Google Maps oder Waze eine Route starten.

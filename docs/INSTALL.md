@@ -36,7 +36,7 @@ the install menu; the version is then in `CICVER/L6Version.txt`. Never pass on `
 ## 2. Installation
 
 1. **Backup:** copy everything on your CarPlay stick to a folder on your PC. You need it for the way back.
-2. Download the file that fits and unpack it: [`carplay-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.3/carplay-hud-v1.3.zip) or
+2. Download the file that fits and unpack it: [`carplay-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.3.zip) or
    [`carplay-hud-v1.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.1/carplay-hud-v1.1.zip).
 3. Copy the contents to the stick and let them **overwrite** existing files. This replaces `CPL/libcicplay.so`, with
    v1.3 also `CPL/CPPlugin.so` and `CPL/CPPlugin.xml`, and `CPLSET/switches.list`, and adds `CPLSET/arrows.on`. Everything else stays, including your `MFI` folder.
@@ -62,7 +62,7 @@ Only needed if you also have Android Auto on the CIC. You need:
 How to do it:
 
 1. Back up the contents of your Android Auto stick to your PC.
-2. Download [`androidauto-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.3/androidauto-hud-v1.3.zip) and unpack it.
+2. Download [`androidauto-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-v1.3.zip) and unpack it.
 3. Copy the contents to the **Android Auto stick** and let them overwrite. Only `AAP/libcicaa.so` is replaced.
 4. Park the car, disconnect the phone, let the head unit start up completely, plug the stick in and wait until the head unit has
    restarted.
