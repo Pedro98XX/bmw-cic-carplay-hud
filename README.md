@@ -187,7 +187,7 @@ BMW, Apple, CarPlay, Apple Maps, Android Auto, Google Maps und Waze sind Marken 
 
 ## English
 
-Shows the turn-by-turn guidance of **Apple Maps** and **Android Auto** (Google Maps, Waze) in the factory head-up display: arrow,
+Shows the turn-by-turn guidance of **Apple Maps** and **Android Auto** (Google Maps, Waze) in the original BMW head-up display: arrow,
 street name and distance. Built as an extension of the CarPlay plugin from
 [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi), for Android Auto together with
 [josemalm32/bmw-cic-androidauto](https://github.com/josemalm32/bmw-cic-androidauto). The first picture at the top is a test image in the car.

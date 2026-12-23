@@ -29,7 +29,8 @@ other versions such as 2026.12.19-pr1.
 A CIC of the "Asn" variant (for example from the Middle East) has a different navigation program. The head-up display stays off there even
 if the HmiMain version fits.
 
-The check in the plugin decides, not this table. The head-up display has to be a factory one.
+The check in the plugin decides, not this table. It has to be an original BMW head-up display, from the factory or
+retrofitted and coded.
 
 **How to find your version:** With CarPlay's logging on, it is in `plugin.log`, in the line `meta: on for B1107-501-....`.
 The installer copies that file to the `CPLOGS` folder on the stick when you plug it in. Without logging, use **Extract FS0** in
@@ -149,7 +150,7 @@ For a CIC that only has Android Auto. You do not need CarPlay, an iPhone or MFi 
 **What you need**
 
 - CIC HIGH with HmiMain `B1107-501-1121A`, `-1123B` or `-1123S`. `-1123B` is not confirmed in a car yet
-- the factory head-up display, coded with `NAVI_AUSSTATTUNG = low_guiding` (E60/E61/E63/E64). Not checked yet with this version: a BMW navigation that is not activated (FSC)
+- an original BMW head-up display, from the factory or retrofitted, coded with `NAVI_AUSSTATTUNG = low_guiding` (E60/E61/E63/E64). Not checked yet with this version: a BMW navigation that is not activated (FSC)
 - [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto/releases) in exactly version **1.1.3**, installed and working
 
 **Installation**

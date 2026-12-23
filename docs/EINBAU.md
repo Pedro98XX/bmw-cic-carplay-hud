@@ -29,7 +29,8 @@ Passt beides nicht zusammen, meldet CarPlay [Installation passt nicht](#carplay-
 CICs der Variante „Asn“ (zum Beispiel aus dem Nahen Osten) haben ein anderes Navi-Programm. Dort bleibt das HUD aus, auch wenn die
 HmiMain-Version passt.
 
-Die Prüfung im Plugin entscheidet, nicht diese Tabelle. Das Head-up-Display muss ab Werk verbaut sein.
+Die Prüfung im Plugin entscheidet, nicht diese Tabelle. Es muss ein originales BMW-Head-up-Display sein, ab Werk oder
+nachgerüstet und codiert.
 
 **So findest du deine Version:** Ist das Protokoll von CarPlay eingeschaltet, steht sie in der `plugin.log`, in der Zeile
 `meta: on for B1107-501-....`. Die Datei kopiert der Installer beim Einstecken in den Ordner `CPLOGS` auf dem Stick.
@@ -150,7 +151,7 @@ stattdessen [Punkt 2](#2-einbau) und [Punkt 3](#3-android-auto-im-hud-ab-v12).
 **Voraussetzungen**
 
 - CIC HIGH mit HmiMain `B1107-501-1121A`, `-1123B` oder `-1123S`. `-1123B` ist noch nicht im Auto bestätigt
-- Head-up-Display ab Werk, codiert mit `NAVI_AUSSTATTUNG = low_guiding` (E60/E61/E63/E64). Noch nicht geprüft mit dieser Version: ein nicht freigeschaltetes BMW-Navi (FSC)
+- originales BMW-Head-up-Display, ab Werk oder nachgerüstet, codiert mit `NAVI_AUSSTATTUNG = low_guiding` (E60/E61/E63/E64). Noch nicht geprüft mit dieser Version: ein nicht freigeschaltetes BMW-Navi (FSC)
 - [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto/releases) in genau der Version **1.1.3** ist installiert und läuft
 
 **Einbau**
