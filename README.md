@@ -18,6 +18,12 @@ Pfeil, Straßenname und Entfernung. Gebaut als Erweiterung des CarPlay-Plugins a
 > Navigation von CarPlay ins Head-up-Display. Installiere zuerst [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi)
 > und prüfe, dass CarPlay auf dem CIC funktioniert. Erst danach kommt dieses Projekt dazu.
 
+> [!NOTE]
+> **Nur Android Auto, ganz ohne CarPlay, funktioniert auch.** Am 23.12.2026 hat das ein Tester in seinem E61 (2008,
+> nachgerüstetes CIC mit freigeschalteter Navigation) bestätigt: Menü, Pfeil, Straßenname und Balken laufen. Gebraucht wird
+> dafür nur AAPlugin 1.1.3. Das ist ein eigenes Testpaket (v1.4-test2) und noch nicht unter den Releases. Die Dateien von
+> v1.1 bis v1.3 brauchen weiterhin CarPlay.
+
 ![Test im Auto](docs/hud-carplay-test.jpg)
 
 *Testbild im E60. Darunter eine am PC berechnete Vorschau, keine Fotos:*
@@ -50,9 +56,10 @@ Die Reihenfolge ist fest: BMW-Navi vor CarPlay vor Android Auto.
 
 | | |
 |---|---|
-| Getestete Autos | E60 535d LCI (v1.1 und v1.3), laut Rückmeldung ein E70 (v1.2). Beide mit CIC HIGH und Werks-HUD |
+| Getestete Autos | E60 535d LCI (v1.1 und v1.3), laut Rückmeldung ein E70 (v1.2) und ein E61 von 2008 (v1.4-test2, nur Android Auto) |
 | Firmware | HmiMain `B1107-501-1121A` |
 | Android Auto | Pfeile im E60 mit v1.3 und im E70 mit v1.2 |
+| Android Auto ohne CarPlay | im E61 mit v1.4-test2: Menü, Pfeil, Straßenname (auch kyrillisch) und Balken |
 | Apple Maps | mit v1.1 auf der Straße: Pfeil, Straße, Entfernung, zweizeilige Straßennamen, Ausfahrtnummer im Kreisverkehr, Ausblenden am Ende der Route |
 | Noch nicht einzeln im Auto geprüft | Andere Sprachen als Deutsch, `street.on`, F-Modelle |
 | Karten-Apps | Apple Maps und Google Maps bestätigt, beide mit Balken. Yandex Navigator laut Rückmeldung (v1.2). Waze ist vorgesehen |
@@ -176,6 +183,11 @@ The second one is a preview of the arrows, drawn on a PC.
 > CarPlay's navigation to the head-up display. First install [wdijahah/bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi)
 > and make sure CarPlay runs on your CIC. Only then add this project.
 
+> [!NOTE]
+> **Android Auto only, without any CarPlay, works too.** On 23 December 2026 a tester confirmed it in his E61 (2008, retrofitted
+> CIC with activated navigation): the menu, the arrow, the street name and the bar all work. It only needs AAPlugin 1.1.3.
+> This is a separate test package (v1.4-test2) and not among the releases yet. The files of v1.1 to v1.3 still need CarPlay.
+
 ### New in v1.3
 
 - **Android Auto works in a real car:** the arrows are confirmed in the E60. A
@@ -202,9 +214,10 @@ The order is fixed: BMW's navigation, then CarPlay, then Android Auto.
 
 | | |
 |---|---|
-| Tested cars | E60 535d LCI (v1.1 and v1.3), and an E70 according to a report (v1.2). Both with CIC HIGH and factory HUD |
+| Tested cars | E60 535d LCI (v1.1 and v1.3), and according to reports an E70 (v1.2) and an E61 from 2008 (v1.4-test2, Android Auto only) |
 | Firmware | HmiMain `B1107-501-1121A` |
 | Android Auto | arrows in the E60 with v1.3 and in the E70 with v1.2 |
+| Android Auto without CarPlay | in the E61 with v1.4-test2: menu, arrow, street name (Cyrillic, too) and bar |
 | Apple Maps | on the road with v1.1: arrow, street, distance, two-line street names, roundabout exit number, clearing at the end of the route |
 | Not yet checked one by one in a car | Languages other than German, `street.on`, F models |
 | Maps apps | Apple Maps and Google Maps confirmed, both with the bar. Yandex Navigator according to a report (v1.2). Waze is supported by design |
