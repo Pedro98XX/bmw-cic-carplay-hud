@@ -12,7 +12,7 @@ beide Fälle: Sie lohnt sich vor allem für F-Modelle und wenn du etwas ausprobi
 
 | Version | CarPlay auf dem CIC | Android Auto auf dem CIC | Stand |
 |---|---|---|---|
-| **[v1.5](https://github.com/Pedro98XX/bmw-cic-hud-carplay/tree/main/download)** | 2026.12.19-pr2, oder **ohne CarPlay** | AAPlugin 1.1.3 | **neu**. Die Funktionen laufen in einer privaten Fassung im E60. Diese Fassung selbst ist bisher nur am PC gestartet, [Rückmeldungen](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues) sind willkommen |
+| **[v1.5](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.5)** | 2026.12.19-pr2, oder **ohne CarPlay** | AAPlugin 1.1.3 | **neu**. Die Funktionen laufen in einer privaten Fassung im E60. Diese Fassung selbst ist bisher nur am PC gestartet, [Rückmeldungen](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues) sind willkommen |
 | **[v1.3](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.3)** | 2026.12.19-pr2 | AAPlugin 1.1.3, wenn gewünscht | **empfohlen**, Android Auto mit Google Maps im E60 getestet |
 | **[v1.4](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.4)** | **ohne CarPlay** | AAPlugin 1.1.3 | **nur für Android Auto ohne CarPlay**, in einem E61 (2008) und einem F13 (2012) getestet |
 | **[v1.1](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.1)** | 2026.12.16 | – | Apple Maps im E60 auf der Straße getestet |
@@ -216,7 +216,7 @@ both cases: it is worth it above all for F models and if you like to try things.
 
 | Version | CarPlay on the CIC | Android Auto on the CIC | Status |
 |---|---|---|---|
-| **[v1.5](https://github.com/Pedro98XX/bmw-cic-hud-carplay/tree/main/download)** | 2026.12.19-pr2, or **without CarPlay** | AAPlugin 1.1.3 | **new**. Its functions run in an E60 in a private build. This build itself has only been started on a PC so far, [reports](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues) are welcome |
+| **[v1.5](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.5)** | 2026.12.19-pr2, or **without CarPlay** | AAPlugin 1.1.3 | **new**. Its functions run in an E60 in a private build. This build itself has only been started on a PC so far, [reports](https://github.com/Pedro98XX/bmw-cic-hud-carplay/issues) are welcome |
 | **[v1.3](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.3)** | 2026.12.19-pr2 | AAPlugin 1.1.3, if wanted | **recommended**, Android Auto with Google Maps tested in an E60 |
 | **[v1.4](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.4)** | **without CarPlay** | AAPlugin 1.1.3 | **only for Android Auto without CarPlay**, tested in an E61 (2008) and an F13 (2012) |
 | **[v1.1](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/tag/V1.1)** | 2026.12.16 | – | Apple Maps tested on the road in an E60 |
