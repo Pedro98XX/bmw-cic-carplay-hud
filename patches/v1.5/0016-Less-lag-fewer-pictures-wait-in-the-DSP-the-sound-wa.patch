@@ -1,0 +1,84 @@
+From 35ed0ee6c0da2b39f759a9ae3098433c9472e765 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 16:48:43 +0100
+Subject: [PATCH 16/18] Less lag: fewer pictures wait in the DSP, the sound
+ waits less (sound.txt)
+
+---
+ cpl/src/cic/audio_dra300.c | 12 ++++++++++++
+ cpl/src/cic/cpl_paths.h    | 20 +++++++++++++-------
+ 2 files changed, 25 insertions(+), 7 deletions(-)
+
+diff --git a/cpl/src/cic/audio_dra300.c b/cpl/src/cic/audio_dra300.c
+index 9aab72b..2be6353 100644
+--- a/cpl/src/cic/audio_dra300.c
++++ b/cpl/src/cic/audio_dra300.c
+@@ -5,6 +5,7 @@
+ #include <errno.h>
+ #include <math.h>
+ #include <pthread.h>
++#include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <time.h>
+@@ -113,6 +114,17 @@ void dra_out_cfg_default(struct dra_out_cfg *c)
+         return;
+     c->target_ms = CPL_DRA300_MS;
+     c->pull_packs = CPL_DRA300_PACKS;
++    {
++        int ms = 0, packs = 0;
++        FILE *f = fopen(CPL_DRA300_TXT, "r");
++        if (f) {
++            if (fscanf(f, "%d %d", &ms, &packs) == 2 && ms >= 100 && ms <= 600 && packs >= 4 && packs <= 16) {
++                c->target_ms = ms;
++                c->pull_packs = packs;
++            }
++            fclose(f);
++        }
++    }
+     c->over_ms = 100;
+     c->idle_stop_ms = 15000;
+     c->reply_ms = 1000;
+diff --git a/cpl/src/cic/cpl_paths.h b/cpl/src/cic/cpl_paths.h
+index 7e96bb5..15bba25 100644
+--- a/cpl/src/cic/cpl_paths.h
++++ b/cpl/src/cic/cpl_paths.h
+@@ -66,12 +66,13 @@
+  *    1 MiB video ring never fills;
+  *  - CPL_VPICS: pictures sent to the DSP and not yet decoded (the RGB block's
+  *    decoded count; or shown, if that comes first); above it they wait in the
+- *    host ring, and when they have waited 400 ms a key frame is asked for and
++ *    host ring, and when they have waited 200 ms (or a little, but for over a
++ *    second) a key frame is asked for and
+  *    everything before it dropped;
+  *  - CPL_RTPRIO: priority of cicaalive's main loop and of libdspipc's threads
+  *    (above HmiMain's threads at 9..12). */
+ #define CPL_VFLOW_KB 600
+-#define CPL_VPICS 4
++#define CPL_VPICS 3
+ #define CPL_RTPRIO 13
+ 
+ /* Auto-open (start CarPlay when an iPhone is plugged in). On unless
+@@ -171,12 +172,17 @@
+  * fails there is no other path: the page says so and the picture goes on.
+  * Decoder 3 runs in pull mode. CPL_DRA300_MS is the jitter buffer target,
+  * CPL_DRA300_PACKS the packs per pull buffer (7 is what mmipc_writer sends, 16
+- * fills the 32 KB buffer, audio_dra300.h pull_packs). With 16 packs and a 300 ms
+- * target the DSP holds 168..336 ms, so a ~0.3 s stall of the SH4 (e.g. flash
+- * reclaim) does not run it dry while keeping burst headroom. The Wi-Fi hold's
++ * fills the 32 KB buffer, audio_dra300.h pull_packs). It was 300 ms and 16 packs:
++ * the DSP then holds another 168..336 ms, and the sound came about half a second
++ * behind the picture (~0.1 s). In three logs from cars (over half an hour of music,
++ * USB) no write waited longer than one buffer and the queue fell 100 ms under its
++ * usual low at worst, so 220 ms and 12 packs (126..252 ms in the DSP) still have
++ * room for that. CPL_DRA300_TXT ("300 16") replaces both, for a car where the
++ * sound breaks up. The Wi-Fi hold's
+  * lead stays latencyMs - CPL_HOLD_OUT_MS so the hold covers Wi-Fi jitter. */
+-#define CPL_DRA300_MS 300
+-#define CPL_DRA300_PACKS 16
++#define CPL_DRA300_MS 220
++#define CPL_DRA300_PACKS 12
++#define CPL_DRA300_TXT CPL_DIR "/sound.txt"   /* "MS PACKS", 100..600 and 4..16, read at each Connect */
+ #define CPL_HOLD_OUT_MS                                                        \
+   200 /* airplay_config.buffered_lead_ms: what the playout hold leaves of      \
+          audioLatencyMs to the output (lead = latencyMs - this) */

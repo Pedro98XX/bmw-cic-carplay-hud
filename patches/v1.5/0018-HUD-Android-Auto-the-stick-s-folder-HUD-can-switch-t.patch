@@ -1,0 +1,33 @@
+From f2d591949b9eb222f0f948462712fd53c630a88b Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 16:48:43 +0100
+Subject: [PATCH 18/18] HUD Android Auto: the stick's folder HUD can switch the
+ boost gauge and our own areas on and off
+
+---
+ cpl/installer/hud_only_copie_scr.plain.sh | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/cpl/installer/hud_only_copie_scr.plain.sh b/cpl/installer/hud_only_copie_scr.plain.sh
+index 0e0fe73..d10ab62 100644
+--- a/cpl/installer/hud_only_copie_scr.plain.sh
++++ b/cpl/installer/hud_only_copie_scr.plain.sh
+@@ -183,9 +183,15 @@ inst "$PAY/CPPlugin.xml" "$CDIR/CPPlugin.xml" 644 || halt_with 82 "CPPlugin.xml"
+ if [ ! -f "$CDIR/arrows.on" ]; then
+     echo 1 >"$CDIR/arrows.on" && { echo "SET arrows.on"; CHANGED=1; }
+ fi
+-if [ -f "$PAY/logs.on" ] && [ ! -f "$CDIR/logs.on" ]; then
+-    echo 1 >"$CDIR/logs.on" && { echo "SET logs.on"; CHANGED=1; }
+-fi
++# only when the stick has them in HUD: logs, the boost gauge (M57), our own areas
++for F in logs.on boost.on arrows-own.on; do
++    [ -f "$PAY/$F" ] && [ ! -f "$CDIR/$F" ] || continue
++    echo 1 >"$CDIR/$F" && { echo "SET $F"; CHANGED=1; }
++done
++# a file with .off instead takes them away again
++for F in logs boost arrows-own; do
++    [ -f "$PAY/$F.off" ] && [ ! -f "$PAY/$F.on" ] && gone "$CDIR/$F.on"
++done
+ 
+ # ---- the plugin on the flash ----
+ prog "60 INSTALLING THE PAGE"

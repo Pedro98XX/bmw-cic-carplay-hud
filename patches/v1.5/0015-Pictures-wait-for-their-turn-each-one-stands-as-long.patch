@@ -1,0 +1,513 @@
+From 96605c36010aa6d53e9f20c800666fa591bdf72c Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 08:06:21 +0100
+Subject: [PATCH 15/18] Pictures wait for their turn: each one stands as long
+ as the phone meant it (flip_pace, pace.txt)
+
+---
+ cpl/src/cic/cicplay.c     |   2 +-
+ cpl/src/cic/cpl_paths.h   |   3 +
+ cpl/src/cic/flip_pace.c   | 184 ++++++++++++++++++++++++++++++++++++++
+ cpl/src/cic/flip_pace.h   |  48 ++++++++++
+ cpl/src/cic/rgb_mailbox.c |  17 ++++
+ cpl/src/cic/rgb_mailbox.h |   5 ++
+ cpl/src/cic/rgb_route.c   |  73 ++++++++++++---
+ 7 files changed, 321 insertions(+), 11 deletions(-)
+ create mode 100644 cpl/src/cic/flip_pace.c
+ create mode 100644 cpl/src/cic/flip_pace.h
+
+diff --git a/cpl/src/cic/cicplay.c b/cpl/src/cic/cicplay.c
+index df6acf4..750b666 100644
+--- a/cpl/src/cic/cicplay.c
++++ b/cpl/src/cic/cicplay.c
+@@ -572,7 +572,6 @@ static void on_video_frame(void *user, int stream_type, const uint8_t *data, siz
+                            uint64_t timestamp_ns)
+ {
+     struct session *s = user;
+-    (void)timestamp_ns;
+     if (stream_type != AIRPLAY_STREAM_MAIN_SCREEN)
+         return;
+     pthread_mutex_lock(&g_video_lock);
+@@ -584,6 +583,7 @@ static void on_video_frame(void *user, int stream_type, const uint8_t *data, siz
+             }
+             g_video_need_idr = 0;
+         }
++        cpr_frame_stamp(timestamp_ns / 1000u);
+         video_frame_length4(s->video, data, len);
+     }
+     pthread_mutex_unlock(&g_video_lock);
+diff --git a/cpl/src/cic/cpl_paths.h b/cpl/src/cic/cpl_paths.h
+index 27ac76c..7e96bb5 100644
+--- a/cpl/src/cic/cpl_paths.h
++++ b/cpl/src/cic/cpl_paths.h
+@@ -277,6 +277,9 @@
+  * replaces it. */
+ #define CPL_FPS 10
+ #define CPL_FPS_TXT CPL_DIR "/maxfps.txt"
++/* How long a finished picture may wait for its turn, so that all stay equally long on the screen (flip_pace.h): a
++ * number of ms 0..40, 0 = every picture at once, as before. Read at each display start. Without the file PACE_HOLD_MS. */
++#define CPL_PACE_TXT CPL_DIR "/pace.txt"
+ /* outputLatencyMicros declared in /info for the media streams (100 "media",
+  * 102). 0 as DiPlay and Apple's receiver SDK stub declare, although the DRA300
+  * path adds its 200 ms FIFO, up to 147 ms with the DSP (pull) and the DSP's own
+diff --git a/cpl/src/cic/flip_pace.c b/cpl/src/cic/flip_pace.c
+new file mode 100644
+index 0000000..99657be
+--- /dev/null
++++ b/cpl/src/cic/flip_pace.c
+@@ -0,0 +1,184 @@
++/* flip_pace.h says what this is for. */
++#include <stdio.h>
++#include <string.h>
++#include "flip_pace.h"
++
++enum { STAMP, ARRIVAL };
++#define STILL_US 250000                /* nothing shown for this long: the next picture is a new beginning */
++#define AFTER_VSYNC_US 2500            /* the flip is written this long after the vsync before its own */
++#define WINDOW 40                      /* pictures (2 s) */
++#define WINDOW_MAX 640
++
++static long long abs64(long long v) { return v < 0 ? -v : v; }
++/* v / d to the nearest whole number, d > 0 */
++static long long near_div(long long v, long long d) { return v >= 0 ? (v + d / 2) / d : -((-v + d / 2) / d); }
++
++void pace_init(struct flip_pace *p, int hold_ms)
++{
++    memset(p, 0, sizeof *p);
++    p->hold_us = (long long)hold_ms * 1000;
++    p->vsync_us = PACE_VSYNC_US;
++    p->window = WINDOW;
++    p->clock = ARRIVAL;
++}
++
++/* How even a clock's steps are: the difference of two steps in a row, averaged over some 16 pictures. */
++static void clock_step(struct flip_pace *p, int c, long long step)
++{
++    long long d;
++    if (step <= 0 || step > STILL_US) {
++        p->step[c] = 0;
++        return;
++    }
++    if (p->step[c]) {
++        d = abs64(step - p->step[c]);
++        p->uneven[c] += (d - p->uneven[c]) / 16;
++    }
++    p->step[c] = step;
++}
++
++static void clocks(struct flip_pace *p)
++{
++    int want = p->clock;
++    long long last[2];
++    last[STAMP] = p->stamp;
++    last[ARRIVAL] = p->arrival;
++    clock_step(p, STAMP, p->cur[STAMP] && last[STAMP] ? p->cur[STAMP] - last[STAMP] : 0);
++    clock_step(p, ARRIVAL, p->cur[ARRIVAL] && last[ARRIVAL] ? p->cur[ARRIVAL] - last[ARRIVAL] : 0);
++    if (p->steps < 1000)
++        p->steps++;
++    if (!p->cur[STAMP])
++        want = ARRIVAL;
++    else if (p->steps >= 24)
++        want = p->uneven[STAMP] <= p->uneven[ARRIVAL] + (p->clock == STAMP ? 3000 : 0) ? STAMP : ARRIVAL;
++    if (want != p->clock) {
++        if (p->have_delay && last[want] && last[p->clock])
++            p->delay += last[p->clock] - last[want];     /* the same moment, by the other clock */
++        else
++            p->have_delay = 0;
++        p->clock = want;
++    }
++}
++
++long long pace_done(struct flip_pace *p, long long now, long long stamp, long long arrival, int behind)
++{
++    long long k, t, v = p->vsync_us, rel;
++    p->ready = now;
++    p->cur[STAMP] = stamp;
++    p->cur[ARRIVAL] = arrival;
++    p->due = now;
++    p->slot = 0;
++    p->fresh = 1;
++    clocks(p);
++    t = p->cur[p->clock];
++    if (!p->hold_us || !p->have || now - p->shown > STILL_US || !t || !p->have_delay)
++        return now;
++    p->fresh = 0;
++    k = near_div(t + p->delay - p->shown, v);
++    if (k < 1)
++        k = 1;
++    p->slot = p->shown + k * v;
++    rel = p->slot - v + AFTER_VSYNC_US;
++    if (rel > now + p->hold_us)
++        rel = now + p->hold_us;
++    if (rel > now && !behind)
++        p->due = rel;
++    return p->due;
++}
++
++static void count(unsigned *h, long long d, long long v)
++{
++    long long k = near_div(d, v);
++    if (k < 1)
++        k = 1;
++    h[k > PACE_HIST ? PACE_HIST - 1 : k - 1]++;
++}
++
++void pace_shown(struct flip_pace *p, long long t)
++{
++    long long v = p->vsync_us, c = p->cur[p->clock], d, a, spare, raw;
++    /* where it would have been without waiting: at the first vsync after it was done */
++    raw = t;
++    while (raw - v > p->ready)
++        raw -= v;
++    if (p->have && t - p->shown < STILL_US) {
++        d = t - p->shown;
++        a = near_div(d, v);
++        if (a >= 1 && a <= 6 && abs64(d - a * v) < 3000)       /* the display's own rate */
++            p->vsync_us += (d / a - v) / 64;
++        count(p->hist, d, v);
++        if (p->raw_shown)
++            count(p->raw, raw - p->raw_shown, v);
++        if (p->cur[p->clock] && (p->clock == STAMP ? p->stamp : p->arrival)) {
++            long long s = p->cur[p->clock] - (p->clock == STAMP ? p->stamp : p->arrival);
++            p->err_sum += abs64(d - s);
++            p->raw_err_sum += p->raw_shown ? abs64(raw - p->raw_shown - s) : 0;
++            p->err_n++;
++        }
++    }
++    p->n++;
++    d = p->due - p->ready;
++    if (d > 0) {
++        p->held++;
++        p->held_sum += d;
++        if (d > p->held_max)
++            p->held_max = d;
++    }
++    if (c && p->hold_us) {
++        a = t - c;
++        if (!p->have_delay) {
++            p->delay = a;
++            p->have_delay = 1;
++            p->early_n = 0;
++        } else if (!p->fresh) {
++            if (p->since_shrink < 100000)
++                p->since_shrink++;
++            if (t > p->slot + v / 2) {                /* too late for its place: one vsync more from now on */
++                p->late++;
++                p->delay += a - p->delay > v ? v : a - p->delay;
++                p->early_n = 0;
++                if (p->since_shrink < WINDOW * 4 && p->window < WINDOW_MAX)
++                    p->window *= 2;                   /* the last step down was one too many: less eager */
++                p->since_shrink = 100000;
++            } else {
++                p->delay += (a - p->delay) / 8;
++                spare = p->slot - v + AFTER_VSYNC_US - p->ready;
++                if (!p->early_n++ || spare < p->early)
++                    p->early = spare;
++                if (p->early_n >= p->window) {
++                    if (p->early > v + v / 4) {
++                        p->delay -= (p->early - v / 4) / v * v;
++                        p->shrunk++;
++                        p->since_shrink = 0;
++                    } else if (p->window > WINDOW && p->since_shrink > p->window * 4) {
++                        p->window /= 2;
++                    }
++                    p->early_n = 0;
++                }
++            }
++        }
++    }
++    p->shown = t;
++    p->raw_shown = raw;
++    p->stamp = p->cur[STAMP];
++    p->arrival = p->cur[ARRIVAL];
++    p->have = 1;
++}
++
++void pace_line(struct flip_pace *p, char *out, int cap)
++{
++    unsigned n = p->n ? p->n : 1, e = p->err_n ? p->err_n : 1;
++    snprintf(out, (size_t)cap,
++             "%s: shown for 1..7 vsyncs %u %u %u %u %u %u %u, at once it would be %u %u %u %u %u %u %u | off the phone's "
++             "step avg %ld us, at once %ld us | waited %u of %u, avg %ld max %ld us | late %u, delay down %u | clock %s "
++             "(uneven: phone %ld, arrival %ld us), on screen %ld us after the arrival, vsync %ld us",
++             p->hold_us ? "on" : "off", p->hist[0], p->hist[1], p->hist[2], p->hist[3], p->hist[4], p->hist[5], p->hist[6],
++             p->raw[0], p->raw[1], p->raw[2], p->raw[3], p->raw[4], p->raw[5], p->raw[6], (long)(p->err_sum / (long long)e),
++             (long)(p->raw_err_sum / (long long)e), p->held, p->n, (long)(p->held_sum / (long long)n), (long)p->held_max,
++             p->late, p->shrunk, p->clock == STAMP ? "phone" : "arrival", (long)p->uneven[STAMP], (long)p->uneven[ARRIVAL],
++             (long)(p->have && p->arrival ? p->shown - p->arrival : 0), (long)p->vsync_us);
++    p->n = p->late = p->held = p->shrunk = p->err_n = 0;
++    p->held_sum = p->held_max = p->err_sum = p->raw_err_sum = 0;
++    memset(p->hist, 0, sizeof p->hist);
++    memset(p->raw, 0, sizeof p->raw);
++}
+diff --git a/cpl/src/cic/flip_pace.h b/cpl/src/cic/flip_pace.h
+new file mode 100644
+index 0000000..fbfa17d
+--- /dev/null
++++ b/cpl/src/cic/flip_pace.h
+@@ -0,0 +1,48 @@
++/* When a finished picture goes on the screen (rgb_route.c's flip thread).
++ *
++ * The time from the phone to a finished picture is not the same for every picture (a big one takes longer to decode, a
++ * whole map longer over the PCI bus), so pictures shown as soon as they are done stand 1 to 5 vsyncs instead of 3: a
++ * moving map judders although none is missing. The phone gives every picture a time. Here a picture that is done early
++ * waits until it is as far behind that time as the ones before it, in whole vsyncs: the delay grows by a vsync when a
++ * picture comes too late for it, and shrinks by one when all of the last ones were done more than a vsync early.
++ * A picture never waits longer than the limit, and the first one after a still screen does not wait at all.
++ * The phone's times are taken only while they are not less even than the arrivals.
++ * No locks, no clock: the flip thread's own, all times are its microseconds. */
++#ifndef FLIP_PACE_H
++#define FLIP_PACE_H
++#include <stdint.h>
++
++#define PACE_VSYNC_US 16667            /* 60 Hz; measured from the flips */
++#define PACE_HOLD_MS 40                /* no picture waits longer (it holds the DSP's third surface) */
++#define PACE_HIST 7                    /* pictures shown for 1, 2 .. 6, 7 and more vsyncs */
++
++struct flip_pace {
++    long long hold_us;                 /* the limit, 0: off (every picture at once) */
++    /* the last picture shown: when, and its two times */
++    long long shown, stamp, arrival;
++    int have;
++    long long vsync_us;
++    /* the two clocks: how uneven each one's steps are (us, averaged), the one in use, the delay behind it */
++    long long step[2], uneven[2], delay;
++    int clock, steps, have_delay;
++    /* the picture that waits */
++    long long ready, cur[2], due, slot;
++    int fresh;
++    /* shrinking: the least a picture was early in this window, its pictures, the window's length */
++    long long early;
++    int early_n, window, since_shrink;
++    /* for the log line, cleared by pace_line */
++    unsigned n, late, held, shrunk, hist[PACE_HIST], raw[PACE_HIST];
++    long long held_sum, held_max, err_sum, raw_err_sum, raw_shown;
++    unsigned err_n;
++};
++
++void pace_init(struct flip_pace *p, int hold_ms);
++/* A picture is done (now): its time by the phone and its arrival here, 0 if not known; behind: the DSP has a queue to
++ * work off, nothing waits then. Returns when to flip to it. */
++long long pace_done(struct flip_pace *p, long long now, long long stamp, long long arrival, int behind);
++/* The picture asked for last is on the screen since t (just after a vsync). */
++void pace_shown(struct flip_pace *p, long long t);
++/* The numbers since the last call as text; cleared. */
++void pace_line(struct flip_pace *p, char *out, int cap);
++#endif
+diff --git a/cpl/src/cic/rgb_mailbox.c b/cpl/src/cic/rgb_mailbox.c
+index 8d58851..259aa2b 100644
+--- a/cpl/src/cic/rgb_mailbox.c
++++ b/cpl/src/cic/rgb_mailbox.c
+@@ -41,6 +41,7 @@ static uint32_t g_sent;                  /* records put; the host block's word i
+ static uint32_t g_drop, g_drop_lo;       /* of them dropped by cicaalive, and the 16 bits last seen */
+ static int g_sent_on;
+ static uint64_t g_arrival[CPR_ARRIVALS];
++static uint64_t g_stamp[CPR_ARRIVALS], g_stamp_next;   /* the phone's time of it; of the next one (cpr_frame_stamp) */
+ static int g_clock_on;                   /* the clock control is enabled for g_session */
+ 
+ const char *cpr_err_name(uint32_t e)
+@@ -417,9 +418,18 @@ void cpr_frame_sent(uint32_t sei_session, uint64_t arrival_us)
+         if (g_sent_on) {
+             g_sent++;
+             g_arrival[g_sent % CPR_ARRIVALS] = arrival_us;
++            g_stamp[g_sent % CPR_ARRIVALS] = g_stamp_next;
+             g_mb[CPR_H_SENT] = g_sent - g_drop;   /* one aligned word store */
+         }
+     }
++    g_stamp_next = 0;
++    pthread_mutex_unlock(&g_lock);
++}
++
++void cpr_frame_stamp(uint64_t stamp_us)
++{
++    pthread_mutex_lock(&g_lock);
++    g_stamp_next = stamp_us;
+     pthread_mutex_unlock(&g_lock);
+ }
+ 
+@@ -459,6 +469,12 @@ uint32_t cpr_sent(uint32_t *session)
+ }
+ 
+ int cpr_sent_arrival(uint32_t session, uint32_t n, uint64_t *arrival_us)
++{
++    uint64_t stamp;
++    return cpr_sent_times(session, n, arrival_us, &stamp);
++}
++
++int cpr_sent_times(uint32_t session, uint32_t n, uint64_t *arrival_us, uint64_t *stamp_us)
+ {
+     int rc = -1;
+     pthread_mutex_lock(&g_lock);
+@@ -466,6 +482,7 @@ int cpr_sent_arrival(uint32_t session, uint32_t n, uint64_t *arrival_us)
+         n += g_drop;                     /* n counts without the dropped ones */
+     if (session && session == g_session && g_sent_on && n && n <= g_sent && g_sent - n < CPR_ARRIVALS) {
+         *arrival_us = g_arrival[n % CPR_ARRIVALS];
++        *stamp_us = g_stamp[n % CPR_ARRIVALS];
+         rc = 0;
+     }
+     pthread_mutex_unlock(&g_lock);
+diff --git a/cpl/src/cic/rgb_mailbox.h b/cpl/src/cic/rgb_mailbox.h
+index 51f27bf..67147ae 100644
+--- a/cpl/src/cic/rgb_mailbox.h
++++ b/cpl/src/cic/rgb_mailbox.h
+@@ -163,6 +163,9 @@ size_t cpr_sei_record(uint8_t *out, size_t cap, uint32_t *session, uint32_t *bus
+  * access unit reached video_frame, kept for the last CPR_ARRIVALS records (latency). */
+ #define CPR_ARRIVALS 512u
+ void cpr_frame_sent(uint32_t sei_session, uint64_t arrival_us);
++/* The phone's time (us, its own clock) of the access unit that is given to video_frame next, by the same thread; it goes
++ * with the next cpr_frame_sent. */
++void cpr_frame_stamp(uint64_t stamp_us);
+ /* The record's tag, asked before it is put: session (low 16 bits) << 16 | 1 when cpr_frame_sent will
+  * count it, else 0. cicaalive drops waiting records to catch up and reports those that counted in the
+  * ring header's pad[3] as session << 16 | dropped (mod 2^16). cpr_reader_dropped(that word) takes them off the sent count: they never reach the decoder, and with sent - decoded >= 2 for
+@@ -176,6 +179,8 @@ uint32_t cpr_sent(uint32_t *session);
+  * when session is not the current one, n is 0 or not sent yet, or n is older than the last
+  * CPR_ARRIVALS records. */
+ int cpr_sent_arrival(uint32_t session, uint32_t n, uint64_t *arrival_us);
++/* The same with the phone's time of it (0: none given). */
++int cpr_sent_times(uint32_t session, uint32_t n, uint64_t *arrival_us, uint64_t *stamp_us);
+ 
+ /* The host block, written under the module's lock in the order the DSP's torn reads need:
+  * enable 0 first, the fields, cfg_seq, then enable 1 last. cpr_host_disable() writes
+diff --git a/cpl/src/cic/rgb_route.c b/cpl/src/cic/rgb_route.c
+index 44b0c3b..df3f88d 100644
+--- a/cpl/src/cic/rgb_route.c
++++ b/cpl/src/cic/rgb_route.c
+@@ -18,8 +18,8 @@
+  * The flip thread (one per process, priority RGB_FLIP_PRIO) polls done_seq every poll_us; on a new picture: l1_flip
+  * (the surface on the layer by registers, applied at a vsync), then ack_seq = done_seq. Three surfaces: the DSP
+  * writes the next picture while that flip waits, into a surface that is neither on the layer nor the one being
+- * flipped to (the ack window, rgb_mailbox.h CPR_VERSION 2); the flip is always to the newest done picture
+- * (flip_poll). At each new done_seq it samples the backlog,
++ * flipped to (the ack window, rgb_mailbox.h CPR_VERSION 2). A picture done early waits for its turn (flip_pace.h);
++ * when the next one is done meanwhile, it is flipped at once and that one follows (flip_poll). At each new done_seq it samples the backlog,
+  * host sent (video_dsp.c's frame records of the session, rgb_mailbox.c) - the DSP's decoded, and at each flip the time
+  * since access unit number decoded reached video_frame. Every RGB_LOG_EVERY flips one line. cicplay_rgb_poll asks
+  * the phone for a key frame when the backlog stays >= backlog_high for backlog_ms, and at each configuration and
+@@ -37,6 +37,7 @@
+ #include "cp_log.h"
+ #include "cpl_paths.h"
+ #include "dsp_hooks.h"
++#include "flip_pace.h"
+ #include "input_latency.h"
+ #include "l1_layer.h"
+ #include "rgb_mailbox.h"
+@@ -182,6 +183,13 @@ struct flip_ctx {
+     int stats;                       /* the timings only feed the per-50-flips line: none of them with logging off */
+     long long last_l1_ms;            /* last l1_timer() run (throttled to <= 100 Hz) */
+     long long last_activity_us;      /* last flip or "same" report (for adaptive idle poll) */
++    /* the done picture seen first and not flipped yet: what the DSP's block said of it, when to flip */
++    struct flip_pic {
++        int on, idx, known;
++        uint32_t seq, k, ycc, dec, skp, sent;
++        long long due;
++    } pic;
++    struct flip_pace pace;
+ };
+ 
+ #ifndef __QNXNTO__
+@@ -385,14 +393,28 @@ static void flip_begin(struct flip_ctx *c)
+     c->s.last_err = mb[CPR_D_LAST_ERR];
+     c->s.same_seen = mb[CPR_D_SAME];
+     c->s.bl_state = -1;
++    c->pic.on = 0;
++    {
++        FILE *f = fopen(CPL_PACE_TXT, "r");
++        int v = PACE_HOLD_MS;
++        if (f) {
++            if (fscanf(f, "%d", &v) != 1 || v < 0 || v > PACE_HOLD_MS)
++                v = PACE_HOLD_MS;
++            fclose(f);
++        }
++        pace_init(&c->pace, v);
++        LOGI(TAG, "pictures wait for their turn up to %d ms%s", v, f ? " (" CPL_PACE_TXT ")" : "");
++    }
+ }
+ 
+ /* One poll (three buffers, CPR_VERSION 2). 0: go on;
+  * -1: the route failed (thread_fail).
+  *
+  * The DSP may be up to CPR_AHEAD_MAX pictures past the ack: it writes the next picture while the flip to the last one
+- * waits for its vsync. Always the newest done picture is flipped; an older done one that was never flipped is left
+- * out (stats: older). The ack is one store, after l1_flip returned 0: the surface shown before is off the screen
++ * waits for its vsync. The picture seen done is remembered (c->pic) and flipped when it is due (flip_pace.h). If the
++ * next one is done before that, the remembered one is flipped at once and acked, the next one's turn is the poll after:
++ * its surface is then neither on the layer nor the DSP's next. Two done since the last poll: the newer one is flipped,
++ * the older one, never seen, is left out (stats: older). The ack is one store, after l1_flip returned 0: the surface shown before is off the screen
+  * then. Nothing is acked that was not flipped to and applied.
+  *
+  * The DSP writes the block's body (done_buf, decoded, ycc ...) before done_seq, so with the DSP ahead the body read
+@@ -501,13 +523,38 @@ static int flip_poll(struct flip_ctx *c)
+         thread_fail("rgb.flip.wrong_buffer");
+         return -1;
+     }
+-    /* decoded/skipped came with this done_seq (+0x48..+0x7b before +0x40..+0x47); the host's
+-     * sent at the same moment: the backlog the DSP is behind by. */
+-    sent = cpr_sent(&ssn);
+-    known = backlog_sample(s, seq, dec, skp, sent, ssn == c->session, &bl);
++    if (!c->pic.on || c->pic.seq == c->last_ack || (c->pic.seq != seq && c->pic.seq != seq - 1)) {
++        /* Seen for the first time. decoded/skipped came with this done_seq (+0x48..+0x7b before +0x40..+0x47); the
++         * host's sent at the same moment: the backlog the DSP is behind by. */
++        uint64_t arr = 0, stamp = 0;
++        sent = cpr_sent(&ssn);
++        known = backlog_sample(s, seq, dec, skp, sent, ssn == c->session, &bl);
++        if (!known || cpr_sent_times(c->session, dec, &arr, &stamp) != 0)
++            arr = stamp = 0;
++        c->pic.on = 1;
++        c->pic.seq = seq;
++        c->pic.k = k;
++        c->pic.idx = c->slot_buf[k];
++        c->pic.ycc = ycc;
++        c->pic.dec = dec;
++        c->pic.skp = skp;
++        c->pic.sent = sent;
++        c->pic.known = known;
++        c->pic.due = pace_done(&c->pace, now_us(), (long long)stamp, (long long)arr, bl >= 3);
++    }
++    if (c->pic.seq == seq && now_us() < c->pic.due)
++        return 0;                        /* early: its turn comes */
++    seq = c->pic.seq;
++    k = c->pic.k;
++    ycc = c->pic.ycc;
++    dec = c->pic.dec;
++    skp = c->pic.skp;
++    sent = c->pic.sent;
++    known = c->pic.known;
++    d = seq - c->last_ack;
+     t1 = now_us();
+     /* The picture's surface on the layer (re-asserted while taken, else only noted), then the ack. */
+-    idx = c->slot_buf[k];
++    idx = c->pic.idx;
+     rc = l1_flip(idx, ycc);
+     t2 = now_us();
+     if (rc == L1_FLIP_TAKE_FAILED) {
+@@ -546,6 +593,7 @@ static int flip_poll(struct flip_ctx *c)
+     }
+     mb[CPR_H_ACK_SEQ] = seq;
+     c->last_ack = seq;
++    c->pic.on = 0;
+     RGB_TP(RGB_TP_ACKED);
+     if (c->applied && c->front == idx) {
+         s->torn++;                       /* this picture's surface was flipped to before its done_seq came (above) */
+@@ -554,6 +602,7 @@ static int flip_poll(struct flip_ctx *c)
+     c->front = idx;
+     c->applied = 1;
+     s->flips++;
++    pace_shown(&c->pace, t2);
+     if (d > 1) {
+         s->two++;
+         s->older += d - 1;
+@@ -596,8 +645,12 @@ static int flip_poll(struct flip_ctx *c)
+     s->sames += mb[CPR_D_SAME] - s->same_seen;    /* the ones the flip came after: counted, nothing to wait for */
+     s->same_seen = mb[CPR_D_SAME];
+     s->same_pend = 0;
+-    if (c->stats && s->flips % RGB_LOG_EVERY == 0)
++    if (c->stats && s->flips % RGB_LOG_EVERY == 0) {
++        char line[640];
+         stats_log(s, mb, t2);
++        pace_line(&c->pace, line, sizeof line);
++        LOGI(TAG, "pace %s", line);
++    }
+     return 0;
+ }
+ 

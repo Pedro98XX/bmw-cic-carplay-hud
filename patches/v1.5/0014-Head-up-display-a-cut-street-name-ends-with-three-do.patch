@@ -1,0 +1,76 @@
+From 5ec90987dfdb5f9ae88cd8ae6906e80bab2ced68 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 00:19:04 +0100
+Subject: [PATCH 14/18] Head-up display: a cut street name ends with three dots
+
+---
+ cpl/src/plugin/hud_arrow.h | 37 +++++++++++++++++++++++--------------
+ 1 file changed, 23 insertions(+), 14 deletions(-)
+
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index 5861289..18e873e 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -385,10 +385,22 @@ static int hud_is_street(const unsigned short* w, int n) {
+     for (int i = 0; i < 7; ++i) if (w[n - 7 + i] != (unsigned char)t[i]) return 0;
+     return 1;
+ }
+-/* shorten: STR.; part: also a word that would fit on the second line. in: capitals; out: at most HUD_ROAD_MAX characters in at most two lines. Returns their number; *cut: something is missing. */
+ #define HUD_LINE (g_hud_at.wide ? HUD_LINE_WIDE : HUD_LINE_NARROW)
++/* Something is missing: the line that began at "from" ends with three dots, so that one can see it. Their number. */
++static int hud_dots(unsigned short* out, int from, int o) {
++    for (;;) {
++        int wide = 3 * hud_width('.');
++        while (o > from && (out[o - 1] == ' ' || out[o - 1] == '-' || out[o - 1] == '.' || out[o - 1] == '(' || out[o - 1] == '/' || out[o - 1] == ',')) --o;
++        for (int k = from; k < o; ++k) wide += hud_width(out[k]);
++        if (o <= from || (wide <= HUD_LINE && o + 3 <= HUD_ROAD_MAX)) break;
++        --o;
++    }
++    for (int k = 0; k < 3; ++k) out[o++] = '.';
++    return o;
++}
++/* shorten: STR.; part: also a word that would fit on the second line. in: capitals; out: at most HUD_ROAD_MAX characters in at most two lines. Returns their number; *cut: something is missing. */
+ static int hud_lay(const unsigned short* in, int n, int shorten, int part, unsigned short* out, int* cut) {
+-    int o = 0, line = g_hud_at.wide, used = 0, i = 0, joined = 0;
++    int o = 0, line = g_hud_at.wide, used = 0, i = 0, joined = 0, from = 0;
+     *cut = 0;
+     while (i < n) {
+         while (i < n && in[i] == ' ') { ++i; joined = 0; }
+@@ -402,28 +414,25 @@ static int hud_lay(const unsigned short* in, int n, int shorten, int part, unsig
+             int wide = 0, fit = 0, sep = used && !joined ? hud_width(' ') : 0;
+             for (int k = 0; k < m; ++k) { wide += hud_width(p[k]); if (used + sep + wide + hud_width('-') <= HUD_LINE) fit = k + 1; }
+             if (used + sep + wide <= HUD_LINE) {
+-                if (o + m + 1 > HUD_ROAD_MAX) { *cut = 1; return o; }
++                if (o + m + 1 > HUD_ROAD_MAX) { *cut = 1; return hud_dots(out, from, o); }
+                 if (sep) out[o++] = ' ';
+                 for (int k = 0; k < m; ++k) out[o++] = p[k];
+                 used += sep + wide; m = 0;
+             } else if (line == 0 && (used || wide <= HUD_LINE) && !(part && fit >= 4 && m - fit >= 2)) {
+-                if (o + 1 > HUD_ROAD_MAX) { *cut = 1; return o; }
+-                out[o++] = ' '; line = 1; used = 0; joined = 0;
++                if (o + 1 > HUD_ROAD_MAX) { *cut = 1; return hud_dots(out, from, o); }
++                out[o++] = ' '; from = o; line = 1; used = 0; joined = 0;
+             } else if (line == 0) {                          /* one word, wider than the line or than what is left of it */
+-                if (o + (sep != 0) + fit + 2 > HUD_ROAD_MAX) { *cut = 1; return o; }
++                if (o + (sep != 0) + fit + 2 > HUD_ROAD_MAX) { *cut = 1; return hud_dots(out, from, o); }
+                 if (sep) out[o++] = ' ';
+                 int at = hud_is_street(p, m) && fit >= m - 7 && m - 7 >= 3 ? m - 7 : hud_part(p, m, fit);
+                 for (int k = 0; k < at; ++k) out[o++] = p[k];
+                 if (out[o - 1] != '-') out[o++] = '-';
+-                out[o++] = ' '; p += at; m -= at; line = 1; used = 0; joined = 0;
+-            } else {                                         /* no room left: as much as fits, and a point */
++                out[o++] = ' '; from = o; p += at; m -= at; line = 1; used = 0; joined = 0;
++            } else {                                         /* no room left: as much as fits, and three dots */
+                 *cut = 1;
+-                if (fit >= 3 && o + fit + 2 <= HUD_ROAD_MAX) {
+-                    if (sep) out[o++] = ' ';
+-                    for (int k = 0; k < fit; ++k) out[o++] = p[k];
+-                    out[o++] = '.';
+-                }
+-                return o;
++                if (sep && fit && o < HUD_ROAD_MAX) out[o++] = ' ';
++                for (int k = 0; k < fit && o < HUD_ROAD_MAX; ++k) out[o++] = p[k];
++                return hud_dots(out, from, o);
+             }
+         }
+         joined = next_joined;

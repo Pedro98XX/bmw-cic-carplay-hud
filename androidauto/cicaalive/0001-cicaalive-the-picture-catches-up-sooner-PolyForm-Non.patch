@@ -1,0 +1,82 @@
+From e9ba9148ba40235267a4165660704ffdf432f616 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 16:48:43 +0100
+Subject: [PATCH] cicaalive: the picture catches up sooner (PolyForm
+ Noncommercial 1.0.0, as AAPlugin)
+
+---
+ cpl/src/dsp/cicaalive/live.inc | 29 +++++++++++++++++++++++------
+ 1 file changed, 23 insertions(+), 6 deletions(-)
+
+diff --git a/cpl/src/dsp/cicaalive/live.inc b/cpl/src/dsp/cicaalive/live.inc
+index b0be71b..ac246e2 100644
+--- a/cpl/src/dsp/cicaalive/live.inc
++++ b/cpl/src/dsp/cicaalive/live.inc
+@@ -306,9 +306,15 @@ static unsigned g_vo_noclock;            /* DSP sessions whose clock did not sta
+  *  - once a key frame arrives in the ring, drop everything before it (a key frame is never dropped).
+  * libcicplay counts every frame it enqueues so the DSP can skip redundant outputs while behind; dropped
+  * frames are reported back via ring pad[3] = session << 16 | dropped (mod 2^16) when record.pad has bit 0 set. */
+-#define CU_AGE_US 400000u
++/* On the road (three logs, 25 pictures/s): while the map moves the DSP needs up to ~100 ms a picture, and with 400 ms the
++ * picture ran up to 0.7 s behind the finger. Afterwards the DSP keeps up but has no time to spare, so a few pictures
++ * stayed waiting for as long as the map moved (12 s with 0.2 s): a small lag that does not go away counts, too. */
++#define CU_AGE_US 200000u
+ #define CU_ASK_US 700000u
+-static struct { uint32_t tag, n, scan_rp, scan_wp; uint64_t asked; } g_cu;
++#define CU_LAG_US 60000u                 /* the picture sent next is this old ... */
++#define CU_LAG_FOR_US 1200000u           /* ... all this time: ask as well, at most once per CU_LAG_ASK_US */
++#define CU_LAG_ASK_US 5000000u
++static struct { uint32_t tag, n, scan_rp, scan_wp; uint64_t asked, lag_since; } g_cu;
+ static void cu_start(ring_hdr *r)
+ { uint32_t w = ((volatile uint32_t *)r->pad)[3]; memset(&g_cu, 0, sizeof g_cu); g_cu.tag = w >> 16; g_cu.n = w & 0xffffu; g_cu.scan_wp = 0xffffffffu; }
+ /* Report every libcicplay-counted record (recpad & 1) that never reaches the decoder (regardless of vpics),
+@@ -337,13 +343,23 @@ static int cu_next(ring_hdr *r, const unsigned char *rbuf, uint32_t *p, uint32_t
+     memcpy(h, rbuf + *p, sizeof *h);
+     return h->kind == REC_FRAME && h->len <= r->size / 2;
+ }
++/* A picture goes to the DSP: did it have to wait? One that had not ends the lag. */
++static void cu_sent(uint64_t pts_us, uint64_t now)
++{
++    if ((int64_t)(now - pts_us) < (int64_t)CU_LAG_US) g_cu.lag_since = 0;
++    else if (!g_cu.lag_since) g_cu.lag_since = now;
++}
+ #define CU_STEP(r, p, h) (((p) + (uint32_t)((sizeof (h) + (h).len + 3) & ~3u)) % (r)->size)
+ /* h = the waiting record at rp. 1: rpos has moved to a key frame */
+ static int cu_check(ring_hdr *r, const unsigned char *rbuf, uint32_t rp, uint32_t wp, const ring_rec *h, uint64_t now)
+ {
+-    int64_t age = (int64_t)(now - h->pts_us); uint32_t p, n = 0; ring_rec q;
++    int64_t age = (int64_t)(now - h->pts_us); uint32_t p, n = 0, ask = CU_ASK_US; ring_rec q;
+     if (age > (int64_t)g_pace.cu_age_max) g_pace.cu_age_max = (uint32_t)age;
+-    if (age < (int64_t)CU_AGE_US || h->idr) return 0;
++    if (h->idr) return 0;
++    if (age < (int64_t)CU_AGE_US) {
++        if (!g_cu.lag_since || now - g_cu.lag_since < CU_LAG_FOR_US) return 0;
++        ask = CU_LAG_ASK_US;
++    }
+     if (rp != g_cu.scan_rp || wp != g_cu.scan_wp) {       /* something new since the last look */
+         g_cu.scan_rp = rp; g_cu.scan_wp = wp;
+         for (p = CU_STEP(r, rp, *h); n < 512u && cu_next(r, rbuf, &p, wp, &q) && !q.idr; p = CU_STEP(r, p, q)) n++;
+@@ -353,13 +369,13 @@ static int cu_check(ring_hdr *r, const unsigned char *rbuf, uint32_t rp, uint32_
+             for (p = rp; p != e && cu_next(r, rbuf, &p, wp, &q) && p != e; p = CU_STEP(r, p, q)) cu_dropped(r, q.pad);
+             __asm__ __volatile__("" ::: "memory");
+             r->rpos = e;
+-            g_pace.cu_jumps++; g_pace.cu_drops += n + 1u; g_cu.scan_wp = 0xffffffffu;
++            g_pace.cu_jumps++; g_pace.cu_drops += n + 1u; g_cu.scan_wp = 0xffffffffu; g_cu.lag_since = 0;
+             return 1;
+         }
+     }
+     /* 2: only behind (the references are fine), so a host whose sender cannot make a fresh IDR (screen mirroring)
+      * gives nothing again; never lowers a pending 1 (references lost). */
+-    if (!g_cu.asked || now - g_cu.asked > CU_ASK_US) {
++    if (!g_cu.asked || now - g_cu.asked > ask) {
+         g_cu.asked = now; if (r->want_idr != 1u) r->want_idr = 2; g_pace.cu_asks++;
+     }
+     return 0;
+@@ -585,6 +601,7 @@ static int live_once(ring_hdr *r, uint32_t vlead)
+                 if (w > g_lat.vwait_max) g_lat.vwait_max = w;
+                 if (s > g_lat.vsend_max) g_lat.vsend_max = s;
+             }
++            cu_sent(h.pts_us, now);
+             if (waiting_idr) { lg("FIRST IDR sent len=%u", (unsigned)h.len); if (g_clkblk) cb_first_idr(now); }
+             if (waiting_idr && !g_nt.idr_us) nt_first_idr(now);
+             nt_sent(now);

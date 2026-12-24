@@ -14,4 +14,7 @@ with AAPlugin's patch for certificates whose times have a timezone. The licence 
 androidauto-hud-only-v1.*.zip also contains unchanged files of AAPlugin 1.1.3: HUD-AA/original/libcicaa.so,
 HUD-AA/dspload and AAP/aapsplash.
 
+cicaalive/ changes cpl/src/dsp/cicaalive of bmw-cic-mmi, a program derived from AAPlugin by josemalm32, under the same licence. The
+result is CPL/cicaalive in carplay-hud-v1.5.zip. Changed by Pedro98XX: the picture catches up sooner.
+
 Not included: BMW firmware and any Android Auto certificate or key.

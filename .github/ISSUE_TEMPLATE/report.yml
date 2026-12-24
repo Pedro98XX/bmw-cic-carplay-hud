@@ -46,7 +46,7 @@ body:
     id: version
     attributes:
       label: Version dieses Projekts / Version of this project
-      placeholder: v1.1 / v1.3 / v1.4
+      placeholder: v1.1 / v1.3 / v1.4 / v1.5
     validations:
       required: true
   - type: input
@@ -71,7 +71,7 @@ body:
     attributes:
       label: Vor dem Absenden / Before you submit
       options:
-        - label: CarPlay (bei v1.4 Android Auto) lief schon vor dem Einbau dieses Projekts. / CarPlay (for v1.4 Android Auto) already worked before I added this project.
+        - label: CarPlay (ohne CarPlay eben Android Auto) lief schon vor dem Einbau dieses Projekts. / CarPlay (without CarPlay, Android Auto) already worked before I added this project.
           required: true
         - label: Es sind keine Zertifikate, Schlüssel oder privaten Daten dabei. / No certificates, keys or private data are included.
           required: true

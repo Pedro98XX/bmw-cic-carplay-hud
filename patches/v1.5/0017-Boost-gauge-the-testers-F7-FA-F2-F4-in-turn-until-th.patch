@@ -1,0 +1,241 @@
+From 4743587f059a0fba3b2a678add93ebea44220aa1 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 16:41:11 +0100
+Subject: [PATCH 17/18] Boost gauge: the testers F7, FA, F2, F4 in turn until
+ the engine answers, patiently; the needle moves four times a second, the
+ scale is always visible
+
+---
+ cpl/src/cic/cpl_boost.c    | 81 ++++++++++++++++++++++++++++++--------
+ cpl/src/plugin/cpl_hmi.cpp |  8 ++--
+ cpl/src/plugin/hud_arrow.h |  8 ++--
+ 3 files changed, 74 insertions(+), 23 deletions(-)
+
+diff --git a/cpl/src/cic/cpl_boost.c b/cpl/src/cic/cpl_boost.c
+index 86e030e..37f1142 100644
+--- a/cpl/src/cic/cpl_boost.c
++++ b/cpl/src/cic/cpl_boost.c
+@@ -1,20 +1,25 @@
+ /* The boost pressure for the dial in the head-up display (CPLSET/boost.on).
+  *
+  * The CIC has a diagnostic service on 127.0.0.1:10200; its requests go over MOST and the car's gateway to the control units.
+- * This asks the engine's one (address 0x12) for three values, about three times a second. It only reads:
++ * This asks the engine's one (address 0x12) for three values, about four times a second. It only reads:
+  *   1A 80                      which control unit it is; only the M57's DDE 6 is known here, any other ends this
+  *   2C 10 0091 008B 009E       manifold pressure, the atmosphere's (0.125 mbar each), engine speed (0.125 / min)
+  *                              -> 6C 10 and three 16-bit numbers
+  * What the service speaks was found by josemalm32 (cic-plugin-framework, docs/develop/moip-api.md), the numbers of the
+  * values are those of BMW's own fault memory texts and of josemalm32's cic-live-monitor. The code here is our own.
+  *
++ * Which of the CIC's testers the car's gateway lets through to the engine depends on the car: F7 and FA do in an E90,
++ * F7 only reaches the body's units in an E60 (2026-12-23), there it is F2. So they are taken in turn until the engine
++ * answers; the one that did is kept in hudweg for the next start.
++ *
+  * A message: length (2, with itself), kind, ... ; numbers big-endian. Kind 6: version. 3: network, 4 is on. 2 DB: MOST, with
+  * block, instance, function (2), operation. Block 2, function A01: all that is registered; A00: changes. Block 6 is a tester.
+  *
+  * Requests keep the car's buses awake, so it must not ask for ever in a parked car: it asks for ten minutes after the
+  * CIC's start and after Clamp R came on, and as long as the engine runs (ten minutes more each time it is seen running);
+- * never with Clamp R off. A refusal ends it until the next start. While the menu on the stick reads the fault memory
+- * (/tmp/fehler_lesen is there), it is quiet: that uses the same service. */
++ * never with Clamp R off. A refusal ends it until the next start. While another program reads the fault memory
++ * (/tmp/fehler_lesen is there), it is quiet: that uses the same service, and only one can be the same tester. Both first say
++ * so and then look at the other's file: this one leaves BOOST_BUSY from before it connects until it has closed. */
+ #include "cpl_boost.h"
+ #include "cpl_paths.h"
+ #include <arpa/inet.h>
+@@ -44,12 +49,21 @@
+ #ifndef BOOST_OTHER
+ #define BOOST_OTHER "/tmp/fehler_lesen"
+ #endif
+-enum { DDE = 0x12, STEP_MS = 300, FRESH_MS = 2000, LOG_LINES = 400, RUNNING = 300 * 8 };
++#ifndef BOOST_BUSY
++#define BOOST_BUSY "/tmp/cic_hud_fragt"      /* there while this has a connection */
++#endif
++#ifndef BOOST_WAY
++#define BOOST_WAY CPL_DIR "/hudweg"          /* the tester that reached the engine */
++#endif
++enum { DDE = 0x12, STEP_MS = 250, FRESH_MS = 2000, LOG_LINES = 400, RUNNING = 300 * 8 };
+ enum { DONE = -2, LOST = -1, NOTHING = 0, GOT = 1 };
+ 
+ static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
+ static int g_mbar, g_have, g_started;
+ static unsigned long g_when, g_until;
++static const unsigned char g_testers[4] = {0xf7, 0xfa, 0xf2, 0xf4};   /* bits 0..3 of listed */
++static int g_way;                               /* the one to take: it is kept while the engine answers */
++static int g_known = -1;                        /* the one that has reached the engine before */
+ static int g_clamp_r = -1;                      /* 1 on, 0 off, -1 not known */
+ 
+ static unsigned long now_ms(void)
+@@ -93,6 +107,17 @@ static void publish(int mbar)
+     pthread_mutex_unlock(&g_mx);
+ }
+ 
++static void way_kept(int store)
++{
++    char b[8];
++    unsigned t, k;
++    FILE *f = fopen(BOOST_WAY, store ? "w" : "r");
++    if (!f) return;
++    if (store) fprintf(f, "%02X\n", g_testers[g_way]);
++    else if (fgets(b, sizeof b, f) && sscanf(b, "%2x", &t) == 1) for (k = 0; k < 4; ++k) if (g_testers[k] == t) g_way = g_known = (int)k;
++    fclose(f);
++}
++
+ static void stay_awake(void)
+ {
+     pthread_mutex_lock(&g_mx);
+@@ -193,13 +218,13 @@ static int get(struct link *l, unsigned long until)
+ static void learn(struct link *l)
+ {
+     const unsigned char *m = l->in;
+-    unsigned i;
++    unsigned i, k;
+     if (m[2] == 3 && l->n == 4) { if (m[3] == 4) l->net = 1; else if (m[3] == 5 || m[3] == 2) l->net = 0; }
+     if (m[2] != 2 || m[3] != 0xdb || l->n < 12 || m[6] != 2 || m[8] != 0x0a || m[9] > 1 || m[10] != 0x0c) return;
+     if (m[9] == 1) { l->all = 1; l->listed = 0; }
+     for (i = m[9] ? 12 : 13; i + 4 <= l->n; i += 4)
+         if (m[i + 2] == 6 && (m[9] || m[12] == 3))
+-            l->listed |= m[i + 3] == 0xf7 ? 1 : m[i + 3] == 0xfa ? 2 : 0;
++            for (k = 0; k < 4; ++k) if (m[i + 3] == g_testers[k]) l->listed |= 1 << k;
+ }
+ static int ask(struct link *l, const unsigned char *req, unsigned n, unsigned char *answer, unsigned cap, unsigned *got)
+ {
+@@ -238,28 +263,44 @@ static int session(struct link *l)
+     unsigned char model[] = {0, 8, 1, 0, 5, 6, 0, 0}, a[64];
+     struct sockaddr_in to;
+     unsigned long until;
+-    unsigned n, misses = 0, samples = 0;
++    unsigned n, misses = 0, samples = 0, tries;
+     int r, ran = -1;
+     memset(l, 0, sizeof *l);
++    l->fd = -1;
++    if ((r = open(BOOST_BUSY, O_WRONLY | O_CREAT, 0644)) >= 0) close(r);
++    if (!may_ask()) return LOST;
+     if ((l->fd = net.socket(AF_INET, SOCK_STREAM, 0)) < 0) return LOST;
+     memset(&to, 0, sizeof to);
+     to.sin_family = AF_INET; to.sin_port = htons(BOOST_PORT); to.sin_addr.s_addr = htonl(0x7f000001UL);
+     if (l->fd >= FD_SETSIZE || fcntl(l->fd, F_SETFD, FD_CLOEXEC) < 0 || net.connect(l->fd, (struct sockaddr *)&to, sizeof to) != 0) return LOST;
+     if (put(l, hello, sizeof hello) != GOT) return LOST;
+     for (until = now_ms() + 10000; !(l->net && l->all);) {
+-        if (get(l, until) != GOT) return LOST;
+-        learn(l);
++        r = get(l, now_ms() + STEP_MS);
++        if (r == LOST || !may_ask() || (long)(until - now_ms()) <= 0) return LOST;
++        if (r == GOT) learn(l);
+     }
+-    l->tester = l->listed & 1 || !(l->listed & 2) ? 0xf7 : 0xfa;     /* those two reach the engine */
++    if (l->listed) while (!(l->listed >> g_way & 1)) g_way = (g_way + 1) & 3;
++    l->tester = g_testers[g_way];
+     model[6] = (unsigned char)l->tester;
+     if (put(l, model, sizeof model) != GOT) return LOST;
+-    for (until = now_ms() + 2000; (r = get(l, until)) == GOT;) learn(l);      /* it takes its time */
+-    if (r == LOST || !l->net) return LOST;
+-    if ((r = ask(l, who, sizeof who, a, sizeof a, &n)) != GOT) { note("tester %02X: no engine (%d)", l->tester, r); return r == DONE ? DONE : LOST; }
++    for (until = now_ms() + 2000; (long)(until - now_ms()) > 0;) {             /* it takes its time */
++        r = get(l, now_ms() + STEP_MS);
++        if (r == LOST || !may_ask()) return LOST;
++        if (r == GOT) learn(l);
++    }
++    if (!l->net) return LOST;
++    /* An engine does not always answer the first time (E60, 2026-12-24): the tester that reached it before gets more tries. */
++    for (tries = 0; (r = ask(l, who, sizeof who, a, sizeof a, &n)) == NOTHING && tries < (g_known == g_way ? 4 : 2) && may_ask(); ++tries) {}
++    if (r != GOT) {
++        note("tester %02X: no engine (%d)", l->tester, r);
++        if (r == NOTHING && may_ask()) g_way = (g_way + 1) & 3;
++        return r;
++    }
+     if (n < 14 || a[12] != 0x4c || (a[13] != 0x52 && a[13] != 0x53)) {
+         note("another engine: variant %02X%02X", n > 13 ? a[12] : 0, n > 13 ? a[13] : 0);
+         return DONE;
+     }
++    if (g_known != g_way) { g_known = g_way; way_kept(1); }
+     note("tester %02X, engine variant %02X%02X index %02X%02X", l->tester, a[12], a[13], a[10], a[11]);
+     while (misses < 5 && may_ask()) {
+         unsigned long at = now_ms(), step = STEP_MS;
+@@ -287,7 +328,7 @@ static int session(struct link *l)
+ static void *boost_thread(void *arg)
+ {
+     static struct link l;
+-    int tries, r;
++    int tries, r, silent = 0;
+     sigset_t s;
+     (void)arg;
+     sigemptyset(&s); sigaddset(&s, SIGPIPE);
+@@ -295,13 +336,21 @@ static void *boost_thread(void *arg)
+     rest_ms(BOOST_FIRST_S * 1000UL);
+     if (!find_net()) { note("no network functions"); return 0; }
+     stay_awake();
++    way_kept(0);
+     for (tries = 1;; ++tries) {
+-        while (!may_ask()) rest_ms(1000);
++        if (!may_ask()) {
++            do rest_ms(500); while (!may_ask());
++            rest_ms(700);                                         /* until the service has forgotten the other one's tester */
++            way_kept(0);                                          /* it may have found the engine */
++        }
+         r = session(&l);
+         if (l.fd >= 0) close(l.fd);
++        unlink(BOOST_BUSY);
+         if (r == DONE) { note("not asked again until the next start"); break; }
+         note(may_ask() ? "try %d over" : "try %d over: quiet now", tries);
+-        rest_ms(BOOST_AGAIN_S * 1000UL);
++        if (!may_ask()) continue;                                 /* nobody failed: on as soon as it may */
++        silent = r == NOTHING ? silent + 1 : 0;
++        rest_ms(silent % 4 ? 500UL : BOOST_AGAIN_S * 1000UL);     /* the next tester at once, after all of them a rest */
+     }
+     return 0;
+ }
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index 43fb40e..e9d452a 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -4075,18 +4075,20 @@ static int aah_guidance(struct cpl_guidance* g) {
+ }
+ /* The boost pressure (cpl_boost.h, CPLSET/boost.on): the dial while the engine runs and nobody guides, neither the phone nor
+  * BMW's navigation. It needs no session: the thread of Android Auto's guidance ticks for it, too (g_hud_aa is set). */
+-enum { HUD_BOOST_FULL = 25, HUD_BOOST_MS = 500 };      /* tenths of a bar for the whole dial; between two changes */
++enum { HUD_BOOST_FULL = 25, HUD_BOOST_MS = 500, HUD_NEEDLE_MS = 250 };      /* tenths of a bar for the whole dial; between two changes of the number, of the needle */
+ static int hud_boost(struct cpl_guidance* g, int* percent, long now) {
+-    static int v = 0; static long at = 0; static int any = 0;
++    static int v = 0, needle = 0; static long at = 0, moved = 0; static int any = 0;
+     int mbar = 0;
+     if (!cicplay_boost(&mbar)) { any = 0; return 0; }
+     if (mbar < 0) mbar = 0;
+     if (!any || (now - at >= HUD_BOOST_MS && (mbar > v * 100 + 70 || mbar < v * 100 - 70))) {      /* calm between two tenths */
+         v = (mbar + 50) / 100;
+         if (v > 99) v = 99;
++        if (!any) moved = now - HUD_NEEDLE_MS;
+         at = now; any = 1;
+     }
+-    *percent = v >= HUD_BOOST_FULL ? 100 : v * 100 / HUD_BOOST_FULL;
++    if (now - moved >= HUD_NEEDLE_MS) { needle = mbar; moved = now; }          /* it follows the value itself */
++    *percent = needle >= HUD_BOOST_FULL * 100 ? 100 : needle / HUD_BOOST_FULL;
+     g->type = 0; g->unit = 5;
+     g->distance[0] = (char)('0' + v / 10); g->distance[1] = '.'; g->distance[2] = (char)('0' + v % 10); g->distance[3] = 0;
+     copy_str(g->road, g_lang == CPL_LANG_DE ? "Ladedruck" : "Boost", sizeof g->road);
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index 18e873e..5ec9d6e 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -256,16 +256,16 @@ static int hud_kind(int type, int has_angle, int angle, int left_hand, int* deg)
+     *deg = k == HUD_U_LEFT || k == HUD_U_RIGHT || k == HUD_ARRIVE || k == HUD_FERRY || k == HUD_NOTHING ? 0 : a;
+     return k;
+ }
+-/* A dial filled to percent: lit segments, a needle, its hub. The drawing is by isaacrivas10 (gauge() in car/tools/hudscene.py
++/* A dial filled to percent: segments, a needle, its hub. The drawing is by isaacrivas10 (gauge() in car/tools/hudscene.py
+  * of isaacrivas10/bmw-cic-emulator), who allowed its use here under the GPL-3.0 (23 Dec 2026). */
+ static void hud_gauge(HudPicture* d, int percent) {
+     const int cx = 63, cy = 74, lo = -110, all = 220, segments = 8;
+     if (percent < 0) percent = 0;
+     if (percent > 100) percent = 100;
+-    for (int i = 0; i < (percent * segments + 50) / 100; ++i) {
++    for (int i = 0; i < segments; ++i) {                          /* the ones not lit are a thin line at the outside: the scale */
+         HudPoly* p = hud_add(d);
+-        int a = lo + all * i / segments + 3, b = lo + all * (i + 1) / segments - 3;
+-        hud_pt(p, cx, cy, a, 44, 0); hud_pt(p, cx, cy, a, 60, 0); hud_pt(p, cx, cy, b, 60, 0); hud_pt(p, cx, cy, b, 44, 0);
++        int a = lo + all * i / segments + 3, b = lo + all * (i + 1) / segments - 3, in = i < (percent * segments + 50) / 100 ? 44 : 56;
++        hud_pt(p, cx, cy, a, in, 0); hud_pt(p, cx, cy, a, 60, 0); hud_pt(p, cx, cy, b, 60, 0); hud_pt(p, cx, cy, b, in, 0);
+     }
+     int at = lo + all * percent / 100;
+     HudPoly* p = hud_add(d);

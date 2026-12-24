@@ -1,0 +1,35 @@
+From a711b0a518d6eabf024138d21f8f6ac102e08bb8 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 23:04:02 +0100
+Subject: [PATCH 13/18] Head-up display: the one line of an F model is shorter
+ than thought (seen in an F13); no lone hyphen at its end
+
+---
+ cpl/src/plugin/hud_arrow.h | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index e45c1cb..5861289 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -352,8 +352,9 @@ static void hud_text(HudQueue* q, unsigned area, const char* s) {
+ /* ---- the street's area ----
+  * Two lines. The HUD goes on to the second one at a space only; what is too wide for a line is cut at its edge (seen in an
+  * E60, 22 Dec 2026: of a word with 14 letters the last one was missing). So the name is laid out here, with widths near
+- * those of that font: a long word is parted with a hyphen, "STRASSE" becomes "STR." if it does not fit otherwise. */
+-enum { HUD_LINE_NARROW = 9055, HUD_LINE_WIDE = 14600, HUD_ROAD_MAX = 36 };       /* a line's width in 1/1000 of the letters' size; characters in all */
++ * those of that font: a long word is parted with a hyphen, "STRASSE" becomes "STR." if it does not fit otherwise.
++ * The other cluster (kind 2) has one line. Its width: an F13 showed "EPAR.OD. KASTORIAS - N" of "... NESTORIOU" (23 Dec 2026). */
++enum { HUD_LINE_NARROW = 9055, HUD_LINE_WIDE = 12600, HUD_ROAD_MAX = 36 };       /* a line's width in 1/1000 of the letters' size; characters in all */
+ static int hud_width(unsigned c) {
+     static const short up[26] = {722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611};
+     if (c >= 'A' && c <= 'Z') return up[c - 'A'];
+@@ -450,7 +451,7 @@ static void hud_road(HudQueue* q, unsigned area, const char* s) {
+     int m = hud_lay(in, n, 0, 0, out, &cut);
+     if (cut) m = hud_lay(in, n, 1, 0, out, &cut);
+     if (cut) m = hud_lay(in, n, 1, 1, out, &cut);
+-    if (cut && m && out[m - 1] == '-') out[m - 1] = '.';
++    if (cut && m && out[m - 1] == '-') { if (m > 1 && out[m - 2] == ' ') m -= 2; else out[m - 1] = '.'; }      /* " -" with nothing behind it: away */
+     HudCmd* c = hud_cmd(q, 0x210, area);
+     hud_u8(c, 0);
+     for (int i = 0; i < m; ++i) hud_u16(c, out[i]);

@@ -1,0 +1,317 @@
+From 4e1cb6e90899c10019dab2a028a29847e1fcd5df Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 16:59:20 +0100
+Subject: [PATCH 12/18] Head-up display: make the cluster's areas ourselves if
+ BMW's navigation never does (arrows-own.on)
+
+---
+ cpl/src/cic/cpl_paths.h    |   1 +
+ cpl/src/plugin/cpl_hmi.cpp | 114 +++++++++++++++++++++++++++++++++++--
+ cpl/src/plugin/hud_arrow.h |  71 ++++++++++++++++++++++-
+ 3 files changed, 178 insertions(+), 8 deletions(-)
+
+diff --git a/cpl/src/cic/cpl_paths.h b/cpl/src/cic/cpl_paths.h
+index e403dc3..27ac76c 100644
+--- a/cpl/src/cic/cpl_paths.h
++++ b/cpl/src/cic/cpl_paths.h
+@@ -405,6 +405,7 @@ struct cpl_location {
+ #define CPL_GAUGETEST_ON CPL_DIR "/gaugetest.on" /* for a test: a dial with made-up values at the first Connect after a start */
+ #define CPL_BOOST_ON CPL_DIR "/boost.on" /* exists = the boost pressure as a dial while nobody guides (BMW M57 with DDE 6; cpl_boost.h) */
+ #define CPL_ARROWS_BAR_OFF CPL_DIR "/arrows-bar.off" /* exists = no countdown bar beside the arrow (the area BMW made for its own) */
++#define CPL_ARROWS_OWN_ON CPL_DIR "/arrows-own.on" /* exists = make the cluster's areas ourselves if BMW's navigation never does (not activated) */
+ #define CPL_ARROWTEST_ON CPL_DIR "/arrowtest.on" /* for a test: two arrows without a route after each Connect */
+ 
+ /* The phone's route guidance (iAP2 0x5201 / 0x5202), cicplay_guidance(). type: the maneuver's kind as the phone numbers
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index f945de7..43fb40e 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -3921,10 +3921,19 @@ static char g_hud_dist[8], g_hud_unit[4], g_hud_road[80];
+ static unsigned long* g_hud_slot = 0; static unsigned long g_hud_orig = 0;
+ static volatile unsigned g_hud_sent = 0, g_hud_good = 0, g_hud_bad = 0;
+ static volatile unsigned g_hud_bad_fkt = 0, g_hud_bad_op = 0;
++/* Our own areas (hud_make): 0 not needed, 1 to be made, 2 asked for, 3 there, -1 the cluster does not take them. */
++static volatile int g_hud_self = 0, g_hud_self_acks = 0;
++static volatile unsigned char g_hud_self_id[HUD_OWN_N];
++static volatile unsigned long g_hud_buffer_vt = 0;  /* a message's data: a buffer object at +12 (its vtable, the data at +4, how much at +12) */
+ typedef int (*HudUnknown)(void*, unsigned);
+ extern "C" int cpl_hud_answer(void* self, unsigned fkt, const unsigned char* msg) {
+     if (msg && *(const unsigned short*)(msg + 6) == fkt && fkt >= 0x200) {
+         unsigned op = msg[8];
++        if (op == 0x0d && fkt == 0x200 && g_hud_self == 2) {
++            const unsigned long* b = (const unsigned long*)(msg + 12);
++            g_hud_self_acks = g_hud_self_acks + 1;
++            if (g_hud_buffer_vt && b[0] == g_hud_buffer_vt && b[1] && b[3] < 256) hud_made((const unsigned char*)b[1], (unsigned)b[3], g_hud_self_id);
++        }
+         if (op == 0x0d || op == 0x0c) g_hud_good = g_hud_good + 1;
+         else { g_hud_bad = g_hud_bad + 1; g_hud_bad_fkt = fkt; g_hud_bad_op = op; }
+         return 1;                                  /* known: HmiMain makes no error of it */
+@@ -3978,6 +3987,7 @@ static HudAddress g_hud_bmw_at;                    /* BMW's navigation's address
+ static int hud_send(char* fn, const HudCmd* c) {
+     unsigned long m[16] = {0};
+     ((void (*)(void*, int))g_hud_code[1].at)(m, -1);
++    g_hud_buffer_vt = m[3];
+     int ok = ((int (*)(void*, void*, int))g_hud_code[2].at)(fn, m, 6);
+     unsigned char* h = (unsigned char*)m;
+     if (g_logs && !g_hud_logged) {
+@@ -4108,6 +4118,11 @@ static int hud_needs_tick() {
+ static volatile int g_hud_look = 0, g_hud_look_tries = 0;
+ static volatile long g_hud_look_at = 0;
+ enum { HUD_LOOK_AGAIN_MS = 20000, HUD_LOOK_TRIES = 20 };
++/* Our own areas only after BMW's navigation had time for its own: looked for this often and this long after the CIC's start. */
++enum { HUD_SELF_TRIES = 3, HUD_SELF_UP_MS = 90000, HUD_SELF_ANSWER_MS = 4000, HUD_SELF_CHECK_MS = 30000, HUD_SELF_AGAIN = 5, HUD_SELF_BAD = 4 };
++static int g_hud_self_on = 0, g_hud_self_made = 0;             /* CPLSET/arrows-own.on (2: "2" in it, for a test also instead of BMW's); how often made since Connect */
++static unsigned g_hud_self_bad = 0;                            /* refused commands when they were made */
++static long g_hud_self_at = 0;
+ static int g_hud_nav_pid = 0; static unsigned long g_hud_nav_at = 0;
+ static int hud_peek(int fd, unsigned long at, void* to, unsigned n) {
+     return lseek(fd, (long)at, 0) == (long)at ? read(fd, to, n) : -1;
+@@ -4166,7 +4181,18 @@ static void* hud_look_thread(void*) {
+         if (hud_areas_from(o, i + 1, &g_hud_frames[i]) && i + 1 == frame) own = 1;
+     }
+     if (found && !own && frame == 2 && g_hud_frames[0].area) { frame = 1; own = 1; }
+-    if (own) g_hud_at = g_hud_frames[frame - 1];
++    if (own && g_hud_self_on == 2 && o[HUDR_KIND] == 1 && !g_hud_self_made) { own = 0; g_hud_self = 1; clog("cluster arrows: a test: our areas instead of BMW's"); }
++    /* Nothing at all in there, and an E60's type: ours, if it stays like that. */
++    int none = found && !own && o[HUDR_KIND] == 1 && !hud_word(o + HUDR_CONNECTED);
++    for (int k = HUDR_FRAME; none && k <= HUDR_BAR; k += 4) none = !hud_word(o + k);
++    if (own) { g_hud_at = g_hud_frames[frame - 1]; g_hud_self = 0; }
++    else if (g_hud_self == 1) ++g_hud_look_tries;
++    else if (none && g_hud_self_on && g_hud_self >= 0) {
++        ++g_hud_look_tries;
++        if (g_hud_look_tries >= HUD_SELF_TRIES && mono_ms() >= HUD_SELF_UP_MS) {
++            g_hud_self = 1; clog("cluster arrows: BMW's navigation makes no areas: ours instead");
++        } else if (g_hud_look_tries == 1) clog("cluster arrows: the cluster's areas are not there yet, looked for again");
++    }
+     else if (++g_hud_look_tries >= HUD_LOOK_TRIES) { g_hud_ok = 0; clog("cluster arrows: off, the cluster's areas were not found in BMW's navigation"); }
+     else if (g_hud_look_tries == 1) clog("cluster arrows: the cluster's areas are not there yet, looked for again");
+     unsigned char mid[8] = {0}, size[8] = {0};
+@@ -4187,14 +4213,15 @@ static void* hud_look_thread(void*) {
+         n = put_str(t, n, " device="); n = put_hex(t, n, bmw.device); n = put_str(t, n, " block="); n = put_int(t, n, (int)bmw.block);
+         n = put_str(t, n, "."); n = put_int(t, n, (int)bmw.instance); t[n] = 0; clog(t);
+     }
+-    if (g_logs && found && own) hud_state_log("at Connect", o);
+-    if (g_logs && (own || g_hud_look_tries <= 1 || !g_hud_ok)) {
++    if (g_logs && found && (own || g_hud_look_tries == 1)) hud_state_log("at Connect", o);
++    if (g_logs && (own || g_hud_look_tries <= 1 || !g_hud_ok || g_hud_self == 1)) {
+         char t[240]; unsigned n = put_str(t, 0, "cluster arrows: BMW's navigation pid="); n = put_int(t, n, g_hud_nav_pid);
+         n = put_str(t, n, " object="); n = put_hex(t, n, g_hud_nav_at); n = put_str(t, n, " ms="); n = put_int(t, n, (int)(mono_ms() - t0));
+         n = put_str(t, n, " KB="); n = put_int(t, n, (int)read_kb); t[n] = 0; clog(t);
+         if (found) {
+             n = put_str(t, 0, "cluster arrows: BMW's areas kind="); n = put_int(t, n, o[HUDR_KIND]);
+-            n = put_str(t, n, " connected="); n = put_int(t, n, (int)hud_word(o + 2848)); n = put_str(t, n, " areas=");
++            n = put_str(t, n, " terminal seen="); n = put_int(t, n, (int)hud_word(o + HUDR_SEEN));
++            n = put_str(t, n, " connected="); n = put_int(t, n, (int)hud_word(o + HUDR_CONNECTED)); n = put_str(t, n, " areas=");
+             for (int k = HUDR_FRAME; k <= 3092 && n < 220; k += 4) { n = put_int(t, n, (int)hud_word(o + k)); t[n++] = ' '; }
+             t[n] = 0; clog(t);
+         }
+@@ -4221,9 +4248,81 @@ static void* hud_after_thread(void*) {
+     close(fd);
+     return 0;
+ }
++static int hud_self_file() {
++    char c = 0; int f = open(CPL_ARROWS_OWN_ON, 0 /* O_RDONLY */);
++    if (f < 0) return 0;
++    int n = read(f, &c, 1); close(f);
++    return n == 1 && c == '2' ? 2 : 1;
++}
++/* While ours are in use: has BMW's navigation made its own meanwhile? They have replaced ours then. */
++static void* hud_self_thread(void*) {
++    static unsigned char w[4];
++    int fd = g_hud_nav_pid && g_hud_nav_at ? hud_open_as(g_hud_nav_pid) : -1;
++    if (fd < 0) return 0;
++    if (hud_peek(fd, g_hud_nav_at + HUDR_CONNECTED, w, 4) == 4 && hud_word(w) == 1 && g_hud_self == 3) g_hud_self = 4;
++    close(fd);
++    return 0;
++}
++static int hud_self_send(char* fn, HudQueue* q) {
++    for (; q->n; q->at = (q->at + 1) % HUD_MAX_CMD, --q->n)
++        if (!hud_send(fn, &q->c[q->at])) { clog_val("cluster arrows: our areas: not sent, function", q->c[q->at].fkt); return 0; }
++    return 1;
++}
++/* HMI thread. The areas made by us: asked for, then put into the frame when the cluster has said their numbers. */
++static void hud_self_tick(long now) {
++    static HudQueue q;
++    if (g_hud_self == 3) {
++        if (g_hud_bad - g_hud_self_bad > (unsigned)HUD_SELF_BAD) {     /* as BMW's: more than four refused, all of it again (the cluster restarted) */
++            hud_forget(); g_hud_look = 3; g_hud_look_at = now;
++            g_hud_self = g_hud_self_made < HUD_SELF_AGAIN ? 1 : -1;
++            clog(g_hud_self > 0 ? "cluster arrows: the cluster does not know our areas any more: made again" : "cluster arrows: off, the cluster keeps losing our areas");
++            if (g_hud_self < 0) g_hud_ok = 0;
++        } else if (g_hud_self_on == 1 && now - g_hud_self_at >= HUD_SELF_CHECK_MS) { g_hud_self_at = now; spawn(&hud_self_thread); }
++        return;
++    }
++    if (g_hud_self == 4) {                                             /* BMW's from now on */
++        clog("cluster arrows: BMW's navigation has made its areas: ours are not needed");
++        hud_forget(); g_hud_self = 0; g_hud_look = 3; g_hud_look_at = now - HUD_LOOK_AGAIN_MS; return;
++    }
++    if (g_hud_self == 1) {
++        if (hud_bmw() > 0) return;
++        char* fn = hud_proxy();
++        if (!fn) return;
++        for (int i = 0; i < HUD_OWN_N; ++i) g_hud_self_id[i] = 0;
++        g_hud_self_acks = 0; g_hud_self_bad = g_hud_bad; g_hud_self_at = now; ++g_hud_self_made;
++        q.at = q.n = 0; hud_make(&q);
++        g_hud_self = 2;
++        if (!hud_self_send(fn, &q)) { g_hud_self = -1; g_hud_ok = 0; }
++        return;
++    }
++    if (g_hud_self != 2) return;
++    int all = hud_made_all(g_hud_self_id);
++    if (!all && now - g_hud_self_at < HUD_SELF_ANSWER_MS) return;
++    {
++        char t[200]; unsigned n = put_str(t, 0, "cluster arrows: our areas: answers "); n = put_int(t, n, g_hud_self_acks);
++        n = put_str(t, n, " refused "); n = put_int(t, n, (int)(g_hud_bad - g_hud_self_bad)); n = put_str(t, n, " numbers");
++        for (int i = 0; i < HUD_OWN_N; ++i) { n = put_str(t, n, " "); n = put_int(t, n, g_hud_self_id[i]); }
++        t[n] = 0; clog(t);
++    }
++    if (!all && g_hud_self_acks >= HUD_OWN_N) {                        /* made, but the numbers were not readable: the cluster counts from 1 */
++        for (int i = 0; i < HUD_OWN_N; ++i) g_hud_self_id[i] = (unsigned char)(i + 1);
++        clog("cluster arrows: our areas: numbers taken as 1 to 6"); all = 1;
++    }
++    char* fn = all ? hud_proxy() : 0;
++    HudAreas a = hud_own_areas(g_hud_self_id);
++    q.at = q.n = 0; if (fn) hud_fill(&q, &a);
++    if (!fn || !hud_self_send(fn, &q)) { g_hud_self = -1; g_hud_ok = 0; clog("cluster arrows: off, the cluster did not take our areas"); return; }
++    g_hud_frames[0] = g_hud_own = g_hud_at = a; g_hud_frames[1].area = 0;
++    g_hud_self_bad = g_hud_bad; g_hud_self_at = now;
++    hud_forget();
++    if (g_hud_test) g_hud_test_at = now;
++    g_hud_self = 3; g_hud_look = 2;
++    clog("cluster arrows: our areas are made");
++}
+ /* HMI thread, every tick. */
+ static void hud_tick(long now) {
+-    if (g_hud_ok && g_hud_look == 3 && now - g_hud_look_at >= HUD_LOOK_AGAIN_MS) {
++    if (g_hud_ok && g_hud_self > 0 && g_hud_look != 1) hud_self_tick(now);
++    if (g_hud_ok && g_hud_look == 3 && g_hud_self <= 0 && now - g_hud_look_at >= HUD_LOOK_AGAIN_MS) {
+         g_hud_look = 1;
+         if (spawn(&hud_look_thread) != 0) { g_hud_look_at = now; g_hud_look = 3; }
+     }
+@@ -4278,6 +4377,7 @@ static void hud_tick(long now) {
+         b[n] = 0; clog(b);
+     }
+     int bmw = hud_bmw();
++    if (bmw < 0 && g_hud_self == 3) bmw = 0;               /* a navigation that is not activated says nothing about its guidance */
+     if (bmw) {                                             /* what is there is BMW's now, but it does not know of our bar */
+         hud_log(bmw > 0 ? 2 : 3);
+         if (g_hud_bar_sent >= 0) {
+@@ -4371,12 +4471,14 @@ static void hud_install(void* self) {
+     if (ok) { g_hud_vptr = (unsigned long)(vt + 2); g_hud_nav_vptr = (unsigned long)(nt + 2); }
+     g_hud_ok = ok; g_hud_logged = 0; g_hud_first_at = 0; g_hud_look_tries = 0;
+     g_hud_bar_on = !file_exists(CPL_ARROWS_BAR_OFF);
++    g_hud_self_on = hud_self_file(); g_hud_self_made = 0;
++    if (g_hud_self < 0 || !g_hud_self_on || g_hud_self == 2) g_hud_self = 0;
+     clog_val("cluster arrows ready", ok);
+     g_hud_test = ok && hud_test_wanted();
+     if (g_hud_look != 1) g_hud_street = file_exists(CPL_STREET_ON);
+     g_hud_test_at = mono_ms();
+     if (g_hud_own.area) g_hud_at = g_hud_own; else g_hud_own = g_hud_at;
+-    if (ok && g_hud_look != 1) { g_hud_look = 1; if (spawn(&hud_look_thread) != 0) g_hud_look = 2; }
++    if (ok && g_hud_look != 1 && g_hud_self == 0) { g_hud_look = 1; if (spawn(&hud_look_thread) != 0) g_hud_look = 2; }
+ }
+ /* ---- the tick for Android Auto ----
+  * A job of its own on HmiMain's executor, as iba_queue's: only hud_tick runs in it, nothing of CarPlay's display. Not
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index dbe3eb2..e45c1cb 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -10,7 +10,12 @@
+  *   210 [area][00][UTF-16BE text][00 00] text (the F11 takes no other encoding)
+  *   21B [area][colour]
+  *   21D [area][item][03][n][n * x, y]    filled convex polygon
+- *   220 [area]                           remove everything in it */
++ *   220 [area]                           remove everything in it
++ * The areas themselves are BMW's navigation's work; hud_make and hud_fill do the same if it never does it:
++ *   203 [0]                              remove all areas
++ *   200 [handle][kind][n][01][name][00]  make an area; the answer has the handle and the area's number
++ *   22B [frame][area][1][place]          put an area into a frame
++ *   219 [area][width]   21C [area][mode]   226, 229 (a bar's look and its limits) */
+ #ifndef CPL_HUD_ARROW_H
+ #define CPL_HUD_ARROW_H
+ 
+@@ -36,6 +41,7 @@ enum { HUDR_BYTES = 3684,
+        HUDR_KIND = 2948, HUDR_FRAME = 2988, HUDR_ROAD = 2992, HUDR_DIST = 2996, HUDR_UNIT = 3000, HUDR_ICON1 = 3004, HUDR_ICON2 = 3008,
+        HUDR_BAR = 3012 /* frame 1 only: setVisibilityBargraph, 0x089c7078 */,
+        HUDR_FRAME2 = 3032, HUDR_DIST2 = 3036, HUDR_UNIT2 = 3040, HUDR_ICON2_1 = 3044, HUDR_ICON2_2 = 3048,
++       HUDR_SEEN = 340 /* 1: the terminal turned up (0x089c9c80) */, HUDR_CONNECTED = 2848 /* 1: its areas are made and in the frame */,
+        HUDR_TIMING = 3680 /* 2: coded to stay in frame 1 */ };
+ static unsigned hud_word(const unsigned char* p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned)p[3] << 24; }
+ static int hud_is_renderer(const unsigned char* o) {
+@@ -118,7 +124,8 @@ struct HudQueue { int at, n; HudCmd c[HUD_MAX_CMD]; };
+  * subtype, device, block, instance, function, operation, flags. */
+ enum { HUD_GATE_HEAD = 12, HUD_GATE_BYTES = HUD_GATE_HEAD + HUD_CMD_BYTES };
+ static int hud_is_drawing(unsigned block, unsigned fkt, unsigned op) {
+-    return block == 0x82 && op == 6 && (fkt == 0x204 || fkt == 0x20e || fkt == 0x210 || fkt == 0x21b || fkt == 0x21d || fkt == 0x220 || fkt == 0x227);
++    return block == 0x82 && op == 6 && (fkt == 0x204 || fkt == 0x20e || fkt == 0x210 || fkt == 0x21b || fkt == 0x21d || fkt == 0x220 || fkt == 0x227 ||
++                                        fkt == 0x200 || fkt == 0x203 || fkt == 0x219 || fkt == 0x21c || fkt == 0x226 || fkt == 0x229 || fkt == 0x22b);
+ }
+ /* The bytes to send, 0 if it does not fit. */
+ static unsigned hud_gate_message(unsigned char* to, unsigned device, unsigned block, unsigned instance, unsigned fkt, unsigned op,
+@@ -467,6 +474,66 @@ static void hud_road_text(char* to, int type, const char* road) {
+     for (int i = 0; road[i] && n < 79; ++i) to[n++] = road[i];
+     to[n] = 0;
+ }
++/* ---- our own areas ----
++ * BMW's navigation makes the cluster's areas when the cluster's terminal turns up (0x089c8c98) and puts them into the frame
++ * when it has all their numbers (0x089ccb60). In a CIC whose navigation is not activated it was seen not to do so (E60 type,
++ * 23 Dec 2026), and without areas there is nothing to draw into. Then we do the same, command for command, for the E60's
++ * type (kind 1): the handles, kinds, names, places and the bar's limits are the ones of that code.
++ * The areas are gone when the cluster restarts; nothing is stored in the car. */
++enum { HUD_OWN_N = 6 };                            /* frame, street, distance, arrow, arrow, bar: in the order they are made */
++static const unsigned char kHudOwnHandle[HUD_OWN_N] = {1, 2, 3, 4, 7, 5};
++static void hud_make_one(HudQueue* q, unsigned handle, int kind, int n, const char* name) {
++    HudCmd* c = hud_cmd(q, 0x200, handle);
++    hud_u8(c, kind); hud_u8(c, n); hud_u8(c, 1);           /* 1: one byte per letter */
++    for (int i = 0; name[i]; ++i) hud_u8(c, name[i]);
++    hud_u8(c, 0);
++}
++static void hud_make(HudQueue* q) {
++    hud_cmd(q, 0x203, 0);
++    hud_make_one(q, 1, 8, 0, "TopFrame");
++    hud_make_one(q, 2, 1, 0, "ComingStreet");
++    hud_make_one(q, 3, 1, 0, "Distance");
++    hud_make_one(q, 4, 4, 0, "GuideIcon");
++    hud_make_one(q, 7, 4, 0, "GuideIcon2");
++    hud_make_one(q, 5, 7, 2, "Bargraph");
++}
++/* The answer to 200: handle and number. 1 if it is one of ours: id[] gets the number. */
++static int hud_made(const unsigned char* d, unsigned n, volatile unsigned char* id) {
++    if (!d || n < 4 || d[0] || d[2] || !d[3]) return 0;
++    for (int i = 0; i < HUD_OWN_N; ++i) if (d[1] == kHudOwnHandle[i]) { id[i] = d[3]; return 1; }
++    return 0;
++}
++/* All six there, and all different. */
++static int hud_made_all(const volatile unsigned char* id) {
++    for (int i = 0; i < HUD_OWN_N; ++i) {
++        if (!id[i]) return 0;
++        for (int k = 0; k < i; ++k) if (id[k] == id[i]) return 0;
++    }
++    return 1;
++}
++static HudAreas hud_own_areas(const volatile unsigned char* id) {
++    HudAreas a = {id[0], id[2], 0, id[3], id[4], 2, 63, 63, 0, 31, id[1], 0, id[5]};     /* the middle and the size: an E60's, 126 x 126 */
++    return a;
++}
++static void hud_fill_one(HudQueue* q, unsigned frame, unsigned area, int place) {
++    HudCmd* c = hud_cmd(q, 0x22b, frame);
++    hud_u16(c, (int)area); hud_u8(c, 1); hud_u16(c, place);
++}
++static void hud_fill(HudQueue* q, const HudAreas* a) {
++    hud_fill_one(q, a->area, a->road, 3);
++    hud_fill_one(q, a->area, a->dist, 5);
++    hud_fill_one(q, a->area, a->bar, 6);
++    hud_fill_one(q, a->area, a->a, 4);
++    hud_fill_one(q, a->area, a->b, 4);
++    for (int i = 0; i < 2; ++i) hud_u8(hud_cmd(q, 0x219, i ? a->b : a->a), 0);
++    for (int i = 0; i < 2; ++i) hud_u8(hud_cmd(q, 0x21c, i ? a->b : a->a), 3);
++    HudCmd* c = hud_cmd(q, 0x226, a->bar);
++    hud_u8(c, 3); hud_u8(c, 0);
++    c = hud_cmd(q, 0x229, a->bar);                         /* 1, then 0, 255 and 0, each with its exponent */
++    hud_u8(c, 1); hud_u16(c, 0); hud_u16(c, 0); hud_u8(c, 0); hud_u16(c, 0); hud_u16(c, 255); hud_u8(c, 2); hud_u16(c, 0); hud_u16(c, 0); hud_u8(c, 0);
++    hud_show(q, a->bar, 0);
++    hud_show(q, a->area, 0);                               /* nothing to show yet */
++}
+ static void hud_switch(HudQueue* q, unsigned from, unsigned to) { hud_u16(hud_cmd(q, 0x20e, from), (int)to); }
+ /* The frame comes up, as BMW's does when a guidance starts: the first arrow area off, the second on, both empty, then the
+  * frame instead of the other one. The second arrow area is the one on show then. */

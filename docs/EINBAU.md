@@ -11,11 +11,12 @@
 
 | Deine CarPlay-Version | Datei | Stand |
 |---|---|---|
-| **2026.12.19-pr2** | `carplay-hud-v1.3.zip` | empfohlen, Android Auto mit Google Maps im E60 getestet |
+| **2026.12.19-pr2** | `carplay-hud-v1.3.zip` | bewährt, Android Auto mit Google Maps im E60 getestet |
+| **2026.12.19-pr2** | `carplay-hud-v1.5.zip` | neu, in dieser Fassung noch nicht im Auto getestet |
 | **2026.12.16** | `carplay-hud-v1.1.zip` | Apple Maps im E60 auf der Straße getestet |
 
 Passt beides nicht zusammen, meldet CarPlay [Installation passt nicht](#carplay-meldet-installation-passt-nicht) (englisch
-„Unsupported Install“). Für andere Versionen wie 2026.12.19-pr1 ist keine der beiden Dateien gebaut.
+„Unsupported Install“). Für andere Versionen wie 2026.12.19-pr1 ist keine dieser Dateien gebaut.
 
 ## 1. Passt dein Auto?
 
@@ -40,10 +41,11 @@ Ohne Protokoll geht es über **Extract FS0** im Installationsmenü, dann steht s
 ## 2. Einbau
 
 1. **Sicherung:** Kopiere den ganzen Inhalt deines CarPlay-Sticks in einen Ordner auf dem PC. Den brauchst du für den Rückweg.
-2. Lade die passende Datei herunter und entpacke sie: [`carplay-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.3.zip) oder
+2. Lade die passende Datei herunter und entpacke sie: [`carplay-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.3.zip),
+   [`carplay-hud-v1.5.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.5.zip) oder
    [`carplay-hud-v1.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.1/carplay-hud-v1.1.zip).
 3. Kopiere den Inhalt auf den Stick und lass vorhandene Dateien **überschreiben**. Ersetzt werden `CPL/libcicplay.so`,
-   bei v1.3 auch `CPL/CPPlugin.so` und `CPL/CPPlugin.xml`, und `CPLSET/switches.list`, neu ist `CPLSET/arrows.on`. Alles andere bleibt, auch dein Ordner `MFI`.
+   ab v1.3 auch `CPL/CPPlugin.so` und `CPL/CPPlugin.xml`, ab v1.5 auch `CPL/cicaalive`, und `CPLSET/switches.list`, neu ist `CPLSET/arrows.on`. Alles andere bleibt, auch dein Ordner `MFI`.
 4. Auto abstellen, Handy trennen, Navi ganz hochfahren lassen. Dann den Stick in den USB-Anschluss stecken.
 5. Kommt das Installationsmenü, wähle **Update CarPlay**. Ohne Menü läuft es von selbst.
 6. Warte, bis das Navi neu gestartet ist. Zündung und Stick solange nicht anfassen.
@@ -51,16 +53,35 @@ Ohne Protokoll geht es über **Extract FS0** im Installationsmenü, dann steht s
 **Von v1.2 auf v1.3:** genauso, einfach über den vorhandenen Stick kopieren. Die Datei für Android Auto ist in v1.3 dieselbe wie in
 v1.2, der Android-Auto-Stick muss dafür nicht noch einmal ins Auto.
 
+**Von v1.3 auf v1.5:** genauso. Der Android-Auto-Stick muss auch hier nicht noch einmal ins Auto. Heb die Sicherung deines Sticks auf, falls du zurück
+willst.
+
 **Balken aus:** eine Datei `arrows-bar.off` mit dem Inhalt `1` in `CPLSET` auf den Stick legen.
 
 **F-Modell:** Für den Straßennamen im Head-up-Display lege zusätzlich eine Datei `street.on` mit dem Inhalt `1` in
-`CPLSET` auf den Stick. Das ist noch in keinem Auto getestet. Der E60 braucht sie nicht.
+`CPLSET` auf den Stick. Das ist mit CarPlay noch in keinem Auto getestet. Der E60 braucht sie nicht. Ab v1.5 werden die Namen für die kurze
+Zeile der F-Modelle passend gekürzt.
+
+### Einstellungen ab v1.5
+
+Jede Einstellung ist eine Datei im Ordner `CPLSET` auf dem CarPlay-Stick. Datei anlegen, Stick einstecken, **Update CarPlay** wählen. Fehlt die Datei
+beim nächsten Aktualisieren, ist die Einstellung wieder aus.
+
+| Datei | Inhalt | Wirkung |
+|---|---|---|
+| `boost.on` | `1` | Ladedruck-Uhr, solange keine Route läuft. Nur für den **M57 mit DDE 6**, zum Beispiel E60 535d. Bei jedem anderen Motor bleibt sie aus. Nach dem Start kann es ein bis zwei Minuten dauern, bis sie erscheint |
+| `arrows-own.on` | `1` | legt die Felder im HUD selbst an, wenn das BMW-Navi es nie tut. Ein Versuch, in keinem Auto bestätigt. Prüfe vorher die [Codierung](#hud-richtig-codieren-e60-e61-e63-e64) |
+| `sound.txt` | `300 16` | der alte, größere Tonpuffer. Nur wenn der Ton von CarPlay aussetzt |
+| `pace.txt` | `0` | zeigt jedes Bild sofort wie in v1.3. Nur wenn das Bild ruckelt |
+
+Die Uhr fragt das Motorsteuergerät über den Diagnosedienst im CIC, etwa viermal pro Sekunde und nur bei laufendem Motor. Sie liest nur. Steht
+das Auto, hört sie nach 10 Minuten auf, damit die Batterie nicht leer wird.
 
 ## 3. Android Auto im HUD (ab v1.2)
 
 Nur nötig, wenn du auch Android Auto auf dem CIC hast. Voraussetzungen:
 
-- Punkt 2 ist mit **v1.3** erledigt. Gezeichnet wird vom CarPlay-Teil, ein iPhone brauchst du dafür nicht
+- Punkt 2 ist mit **v1.3 oder v1.5** erledigt. Gezeichnet wird vom CarPlay-Teil, ein iPhone brauchst du dafür nicht
 - [AAPlugin](https://github.com/josemalm32/bmw-cic-androidauto/releases) in genau der Version **1.1.3** ist installiert und läuft
 
 So geht es:
@@ -118,7 +139,7 @@ Codieren machst du auf eigenes Risiko. Heb die gesicherte TRC auf, damit kommst 
 ### CarPlay meldet „Installation passt nicht“
 
 Auf Englisch heißt die Meldung „Unsupported Install“. **Ist CarPlay nach dem Neustart ganz aus dem Menü verschwunden, prüfe zuerst
-dasselbe:** v1.3 über CarPlay 2026.12.16 passt nicht zusammen. Die CarPlay-Version im Navi und die `CPL/libcicplay.so` aus diesem Projekt
+dasselbe:** v1.3 oder v1.5 über CarPlay 2026.12.16 passt nicht zusammen. Die CarPlay-Version im Navi und die `CPL/libcicplay.so` aus diesem Projekt
 passen nicht zusammen. Nimm die Datei, die laut Tabelle oben zu deiner CarPlay-Version gehört. Oder geh auf die getestete
 Version zurück:
 
@@ -136,7 +157,7 @@ beschrieben. CarPlay läuft dann wie vorher, nur ohne Head-up-Display.
 **Update CarPlay** wählen und danach das Navi von Hand neu starten. CarPlay läuft normal weiter.
 
 **Zurück auf das Original-CarPlay:** Lösche `CPLSET/arrows.on` und kopiere die alte `CPL/libcicplay.so` aus deiner Sicherung
-auf den Stick, bei v1.3 auch die alten `CPL/CPPlugin.so` und `CPL/CPPlugin.xml`. Dann wie beim Einbau **Update CarPlay** wählen.
+auf den Stick, ab v1.3 auch die alten `CPL/CPPlugin.so` und `CPL/CPPlugin.xml`, ab v1.5 auch `CPL/cicaalive`. Dann wie beim Einbau **Update CarPlay** wählen.
 
 **CarPlay ganz entfernen:** Im Installationsmenü **Uninstall CarPlay** wählen oder den Stick `cic_cpl-recovery` aus den
 [Releases von bmw-cic-mmi](https://github.com/wdijahah/bmw-cic-mmi/releases) benutzen. Das löscht auch Einstellungen und Kopplung.
@@ -145,7 +166,7 @@ auf den Stick, bei v1.3 auch die alten `CPL/CPPlugin.so` und `CPL/CPPlugin.xml`.
 
 ## 6. Nur Android Auto, ohne CarPlay (v1.4)
 
-Für ein CIC, auf dem nur Android Auto läuft. CarPlay, ein iPhone und MFi-Dateien brauchst du nicht. Hast du CarPlay drauf, nimm
+Gilt genauso für v1.5. Für ein CIC, auf dem nur Android Auto läuft. CarPlay, ein iPhone und MFi-Dateien brauchst du nicht. Hast du CarPlay drauf, nimm
 stattdessen [Punkt 2](#2-einbau) und [Punkt 3](#3-android-auto-im-hud-ab-v12).
 
 **Voraussetzungen**
@@ -156,7 +177,9 @@ stattdessen [Punkt 2](#2-einbau) und [Punkt 3](#3-android-auto-im-hud-ab-v12).
 
 **Einbau**
 
-1. Lade [`androidauto-hud-only-v1.4.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.4.zip) herunter und entpacke es.
+1. Lade [`androidauto-hud-only-v1.4.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.4.zip) (im E61 und F13 getestet) oder
+   [`androidauto-hud-only-v1.5.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.5.zip) (neu, noch nicht im Auto getestet) herunter und entpacke es. v1.5 kommt einfach
+   über v1.4.
 2. Kopiere den Inhalt auf einen leeren FAT32-Stick. Nimm nicht deinen Android-Auto-Stick, sonst wird dort etwas überschrieben. `copie_scr.sh`
    muss in der obersten Ebene liegen.
 3. Auto abstellen, Handy trennen, Zündung oder Motor an und etwa 2 Minuten warten, bis das CIC ganz hochgefahren ist.
@@ -166,6 +189,9 @@ stattdessen [Punkt 2](#2-einbau) und [Punkt 3](#3-android-auto-im-hud-ab-v12).
 
 Unter Multimedia gibt es jetzt **HUD Android Auto**. Dort stellst du den Balken, den Straßennamen für F-Modelle und die Logs ein. Die letzten
 Zeilen zeigen, woran es gerade liegt, zum Beispiel „BMW-Navigation ist aktiv und hat Vorrang“.
+
+**Ladedruck-Uhr (v1.5, nur M57 mit DDE 6):** vor dem Einstecken eine leere Datei `boost.on` in den Ordner `HUD` auf dem Stick legen. Wieder weg geht sie mit
+`boost.off`. Genauso funktioniert `arrows-own.on`, siehe [Einstellungen](#einstellungen-ab-v15).
 
 **Logs:** „Logs schreiben“ ankreuzen, fahren, Stick wieder einstecken. Sie liegen dann in `HUDLOGS`. Vor dem Weitergeben durchsehen, darin können
 Straßennamen stehen.
