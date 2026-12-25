@@ -20,3 +20,4 @@ CODINGLOG/
 HmiMain*
 CicHigh*
 *.o
+__pycache__/
