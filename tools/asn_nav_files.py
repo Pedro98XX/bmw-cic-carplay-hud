@@ -163,6 +163,9 @@ def one(tag, text):
     return m[1].strip() if m else ''
 
 
+HELPERS = ('nice', 'on', 'nohup', 'ksh', 'sh')  # programs that only start another one
+KNOWN = (b'sh', b'ksh', b'slay', b'mount', b'umount', b'cp', b'mv', b'rm')
+SMALL = 1 << 18
 LINES = []
 
 
@@ -197,24 +200,34 @@ def main(argv):
     say('variant: ' + (one('VariantName', text) or '?'))
     processes = {one('Number', p): p for p in re.findall('<Process>.*?</Process>', text, re.S)}
     packages = re.findall('<Package>.*?</Package>', text, re.S)
-    names = []
+    names, args = [], {}
     for p in packages:
         if one('Name', p) == 'JNAV' or re.search('NAV|ALPINE', one('Name', p)):
             for n in re.findall('<HostsProcess>(.*?)</HostsProcess>', p):
                 x = processes.get(n, '')
                 names.append((one('Name', p), one('Name', x)))
+                args[names[-1]] = one('Args', x)
                 say('package %s: process %s  %s %s' % (one('Name', p), n, one('Name', x), one('Args', x)[:200]))
     for x in processes.values():
         if re.search('/(hbnavi|alpine)|jnav', one('Name', x) + one('Args', x), re.I) and one('Name', x) not in [n for _, n in names]:
             names.append(('-', one('Name', x)))
+            args[names[-1]] = one('Args', x)
             say('process %s  %s %s' % (one('Number', x), one('Name', x), one('Args', x)[:200]))
     if not any(p == 'JNAV' for p, _ in names):
         say('The package JNAV starts no program here.')
-    missing = 0
-    for package, path in names:
-        if package != 'JNAV' and package != '-' or not path:
-            continue
+    # What is started may only be a helper ("nice -n2 /usr/bin/apnl6 -s"), and that program may load the real one: so the paths
+    # in the arguments count too, and the ones a small program names, if such a file is there. (Found by sssssgwc-code.)
+    todo, done = [], set()
+    for package, n in names:
+        if package == 'JNAV' or package == '-':
+            paths = re.findall(r'(?:^|\s)(/\S+)', args.get((package, n), ''))
+            todo += [(p, True) for p in ([] if paths and n.rsplit('/', 1)[-1] in HELPERS else [n]) + paths if p]
+    while todo:
+        path, wanted = todo.pop(0)
         base, found = path.rsplit('/', 1)[-1], None
+        if not base or base in done:
+            continue
+        done.add(base)
         for data, files in where:
             for name, (o, n) in files.items():
                 if name.rsplit('/', 1)[-1] == base and n:
@@ -222,10 +235,13 @@ def main(argv):
         if found is None:
             found = flash_file(d, base.encode('latin-1'))
         if found:
+            if not wanted and found[:4] != b'\x7fELF':
+                continue
             (outdir / base).write_bytes(found)
             say('copied: %s (%d bytes)' % (base, len(found)))
-        else:
-            missing += 1
+            if wanted and len(found) < SMALL:
+                todo += [(x.decode('ascii'), False) for x in re.findall(rb'(?<![\w./-])/[\w./-]+/\w[\w.-]*(?=\0)', found) if x.rsplit(b'/', 1)[-1] not in KNOWN]
+        elif wanted:
             say('not in the dump, it is on the hard disk of the CIC: %s' % path)
     (outdir / 'report.txt').write_text('\n'.join(LINES) + '\n')
     print('\nDone. The files are in %s' % outdir)
