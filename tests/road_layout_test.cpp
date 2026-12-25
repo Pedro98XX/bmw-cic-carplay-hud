@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Pedro98XX (https://github.com/Pedro98XX/bmw-cic-hud-carplay)
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>

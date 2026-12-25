@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Pedro98XX (https://github.com/Pedro98XX/bmw-cic-hud-carplay)
 """Does the head-up display part know this CIC software, and if not, where is everything in it?
 
   hud_profile.py HmiMain CicHighEceUsaSecond

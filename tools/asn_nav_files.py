@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Pedro98XX (https://github.com/Pedro98XX/bmw-cic-hud-carplay)
 """Which program is the navigation in a CIC of the "Asn" variant, and is it in this flash dump?
 
   python3 asn_nav_files.py fs0.img [outdir]

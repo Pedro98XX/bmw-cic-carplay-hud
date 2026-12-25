@@ -200,7 +200,10 @@ Wie das HUD angesprochen wird, steht in [docs/PROTOKOLL.md](docs/PROTOKOLL.md).
 - **Claude**, die KI von [Anthropic](https://www.anthropic.com), für die Hilfe bei Analyse, Code und Anleitung. Getestet hat
   alles ein Mensch im echten Auto
 
-## Lizenz
+## Urheberrecht und Lizenz
+
+Copyright (C) 2026 [Pedro98XX](https://github.com/Pedro98XX) und die in [NOTICE](NOTICE) genannten Mitwirkenden. Du darfst das Projekt nutzen, ändern
+und weitergeben. Lass dabei bitte die Urheberhinweise und Lizenztexte drin, schreib dazu, was du geändert hast, und gib den Quellcode mit weiter.
 
 GPL-3.0, siehe [LICENSE](LICENSE) und [NOTICE](NOTICE). Ausnahme: Der Ordner [androidauto/](androidauto/), die Datei
 `androidauto-hud-v1.3.zip`, die Ordner `HUD-AA` und `AAP` in `androidauto-hud-only-v1.*.zip` und das Programm `CPL/cicaalive` in `carplay-hud-v1.5.1.zip` stehen wie AAPlugin unter der PolyForm Noncommercial License 1.0.0, also nur nichtkommerziell. Kein Produkt von BMW oder Apple und nicht mit ihnen verbunden.
@@ -408,7 +411,10 @@ Reports are welcome. Please include the HmiMain version, the car, its model year
 - **Claude**, the AI made by [Anthropic](https://www.anthropic.com), for help with the analysis, the code and the guides. All
   testing in the car was done by a human
 
-### Licence
+### Copyright and licence
+
+Copyright (C) 2026 [Pedro98XX](https://github.com/Pedro98XX) and the contributors named in [NOTICE](NOTICE). You may use, change and pass on this
+project. Please keep the copyright notices and licence texts, say what you changed, and pass on the source code with it.
 
 GPL-3.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Exception: the folder [androidauto/](androidauto/), the file
 `androidauto-hud-v1.3.zip`, the folders `HUD-AA` and `AAP` in `androidauto-hud-only-v1.*.zip` and the program `CPL/cicaalive` in `carplay-hud-v1.5.1.zip` are under the PolyForm Noncommercial License 1.0.0, like AAPlugin, so noncommercial use only. Not a product of BMW or Apple and not affiliated with them. BMW, Apple,

@@ -1,5 +1,16 @@
 bmw-cic-hud-carplay (formerly bmw-cic-carplay-hud)
-Copyright (C) 2026 the contributors of this repository
+Copyright (C) 2026 Pedro98XX (https://github.com/Pedro98XX) and the contributors named below
+
+Pedro98XX holds the copyright in his own part of this project. That is, except for the work of others named below:
+  - the patches in patches/, except v1.1/0001 and v1.2/0001 by m-zeb, with the files they add: cpl_boost.c, cpl_boost.h, flip_pace.c, flip_pace.h,
+    aa_guidance.h, CPPlugin-hud.xml, hud_profile.py and the installer for Android Auto without CarPlay
+  - the changes in androidauto/
+  - tools/, tests/, docs/ and README.md
+Not his: the turn arrows and their pictures (also in docs/arrows.png). They are the work of m-zeb.
+This project was made with the help of Claude, the AI by Anthropic.
+
+You may use, change and pass this on under the licences below. When you do, keep this file, the copyright notices and the licence
+texts, say what you changed, and give the source code along with what you built from the GPL-3.0 parts.
 
 The patches change CPL-CIC_Plugin (https://github.com/wdijahah/bmw-cic-mmi, directory cpl/),
 Copyright (C) 2026 CPL-CIC_Plugin contributors, licensed under the GNU General Public License,
