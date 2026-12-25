@@ -1,0 +1,114 @@
+From 491bcd83fad94977239eadf6919fc5c5ea03bca1 Mon Sep 17 00:00:00 2001
+From: Pedro98XX <372350114+Pedro98XX@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 11:55:15 +0100
+Subject: [PATCH] Head-up display: the street name in F models without a switch
+ (street.off takes it away)
+
+An F02 with v1.3 showed the arrow and the distance, but no street (issue 4): it had to be switched on with street.on.
+Now it is on where BMW's navigation made an area for it. If only one of the two frames is there, that one is used.
+---
+ cpl/installer/hud_only_copie_scr.plain.sh |  2 +-
+ cpl/src/cic/cpl_paths.h                   |  2 +-
+ cpl/src/plugin/cpl_hmi.cpp                | 11 +++++------
+ cpl/src/plugin/hud_arrow.h                |  9 +++++----
+ 4 files changed, 12 insertions(+), 12 deletions(-)
+
+diff --git a/cpl/installer/hud_only_copie_scr.plain.sh b/cpl/installer/hud_only_copie_scr.plain.sh
+index d10ab62..a83bc94 100644
+--- a/cpl/installer/hud_only_copie_scr.plain.sh
++++ b/cpl/installer/hud_only_copie_scr.plain.sh
+@@ -150,7 +150,7 @@ if [ -n "$REMOVE" ]; then
+     for ALT in /mnt/hbuser/*/ro/Plugins; do
+         [ -d "$ALT/CPL" ] && { gone "$ALT/CPL/CPPlugin.manifest"; rm -r "$ALT/CPL"; }
+     done
+-    gone "$CDIR/libcicplay.so" "$CDIR/CPPlugin.xml" "$CDIR/arrows.on" "$CDIR/logs.on" "$CDIR/street.on" "$CDIR/arrows-bar.off"
++    gone "$CDIR/libcicplay.so" "$CDIR/CPPlugin.xml" "$CDIR/arrows.on" "$CDIR/logs.on" "$CDIR/street.on" "$CDIR/street.off" "$CDIR/arrows-bar.off"
+     [ "$BAD" = 0 ] && { gone "$MARK"; rm -r "$CDIR" && echo "REMOVED $CDIR"; }
+     ls -l "$PLUG" "$ADIR/libcicaa.so"
+     reboot_or_not REMOVED
+diff --git a/cpl/src/cic/cpl_paths.h b/cpl/src/cic/cpl_paths.h
+index 15bba25..0b09bda 100644
+--- a/cpl/src/cic/cpl_paths.h
++++ b/cpl/src/cic/cpl_paths.h
+@@ -410,7 +410,7 @@ struct cpl_location {
+ };
+ #define CPL_ARROWS_ON CPL_DIR "/arrows.on" /* exists = the phone's turn arrows in the instrument cluster */
+ #define CPL_AA_ARROWS_OFF CPL_DIR "/aaarrows.off" /* exists = not from Android Auto (AAPlugin's libcicaa.so looks at both, too) */
+-#define CPL_STREET_ON CPL_DIR "/street.on" /* exists = the next street in F models, too */
++#define CPL_STREET_OFF CPL_DIR "/street.off" /* exists = no street name in F models (up to v1.5 it had to be switched on, with street.on) */
+ #define CPL_GAUGETEST_ON CPL_DIR "/gaugetest.on" /* for a test: a dial with made-up values at the first Connect after a start */
+ #define CPL_BOOST_ON CPL_DIR "/boost.on" /* exists = the boost pressure as a dial while nobody guides (BMW M57 with DDE 6; cpl_boost.h) */
+ #define CPL_ARROWS_BAR_OFF CPL_DIR "/arrows-bar.off" /* exists = no countdown bar beside the arrow (the area BMW made for its own) */
+diff --git a/cpl/src/plugin/cpl_hmi.cpp b/cpl/src/plugin/cpl_hmi.cpp
+index e9d452a..b077504 100644
+--- a/cpl/src/plugin/cpl_hmi.cpp
++++ b/cpl/src/plugin/cpl_hmi.cpp
+@@ -4182,7 +4182,7 @@ static void* hud_look_thread(void*) {
+         g_hud_frames[i] = g_hud_at; g_hud_frames[i].area = 0;
+         if (hud_areas_from(o, i + 1, &g_hud_frames[i]) && i + 1 == frame) own = 1;
+     }
+-    if (found && !own && frame == 2 && g_hud_frames[0].area) { frame = 1; own = 1; }
++    if (found && !own && o[HUDR_KIND] == 2 && g_hud_frames[2 - frame].area) { frame = 3 - frame; own = 1; }     /* only the other frame is there: that one */
+     if (own && g_hud_self_on == 2 && o[HUDR_KIND] == 1 && !g_hud_self_made) { own = 0; g_hud_self = 1; clog("cluster arrows: a test: our areas instead of BMW's"); }
+     /* Nothing at all in there, and an E60's type: ours, if it stays like that. */
+     int none = found && !own && o[HUDR_KIND] == 1 && !hud_word(o + HUDR_CONNECTED);
+@@ -4477,7 +4477,7 @@ static void hud_install(void* self) {
+     if (g_hud_self < 0 || !g_hud_self_on || g_hud_self == 2) g_hud_self = 0;
+     clog_val("cluster arrows ready", ok);
+     g_hud_test = ok && hud_test_wanted();
+-    if (g_hud_look != 1) g_hud_street = file_exists(CPL_STREET_ON);
++    if (g_hud_look != 1) g_hud_street = !file_exists(CPL_STREET_OFF);
+     g_hud_test_at = mono_ms();
+     if (g_hud_own.area) g_hud_at = g_hud_own; else g_hud_own = g_hud_at;
+     if (ok && g_hud_look != 1 && g_hud_self == 0) { g_hud_look = 1; if (spawn(&hud_look_thread) != 0) g_hud_look = 2; }
+@@ -6600,7 +6600,7 @@ static void hud_only_row(void* app, int text, unsigned model, unsigned tick, int
+     ui(app, model, b);
+ }
+ static void set_send(void* app) {
+-    hud_only_row(app, HO_STREET, SET_M_AUTO, SET_T_AUTO, file_exists(CPL_STREET_ON));
++    hud_only_row(app, HO_STREET, SET_M_AUTO, SET_T_AUTO, !file_exists(CPL_STREET_OFF));
+     hud_only_row(app, HO_BAR, SET_M_DARK, HO_T_BAR, !file_exists(CPL_ARROWS_BAR_OFF));
+     hud_only_row(app, HO_LOGS, SET_M_LOGS, SET_T_LOGS, g_logs);
+     ui(app, SET_M_NOTE, "Version " CPL_HUD_ONLY);
+@@ -6676,9 +6676,8 @@ static int set_action(void* app, int i) {
+ #ifdef CPL_HUD_ONLY
+     if (i == 1) return 1;         /* CPPlugin.so switches logging, then hmi_on_logs */
+     if (i == 2) {
+-        int on = !file_exists(CPL_STREET_ON);
+-        if (on) touch(CPL_STREET_ON, 1); else unlink(CPL_STREET_ON);
+-        g_hud_street = file_exists(CPL_STREET_ON);
++        if (file_exists(CPL_STREET_OFF)) unlink(CPL_STREET_OFF); else touch(CPL_STREET_OFF, 1);
++        g_hud_street = !file_exists(CPL_STREET_OFF);
+         if (g_hud_ok && g_hud_look == 2) { g_hud_look = 1; if (spawn(&hud_look_thread) != 0) g_hud_look = 2; }   /* the street's area, or none */
+         clog_val("street name", g_hud_street);
+     } else if (i == 3) {
+diff --git a/cpl/src/plugin/hud_arrow.h b/cpl/src/plugin/hud_arrow.h
+index 5ec9d6e..395be0a 100644
+--- a/cpl/src/plugin/hud_arrow.h
++++ b/cpl/src/plugin/hud_arrow.h
+@@ -79,9 +79,10 @@ static int hud_square_from(const unsigned char* size, HudAreas* to) {
+     return 1;
+ }
+ /* BMW's navigation makes the same areas in both kinds of car: frame 1 with the next street, the distance, the arrow (and in
+- * kind 2 the unit), and in kind 2 (F models, "L6 Kombi HUD") a frame 2 without the street. 1: CPLSET/street.on, the street in
+- * kind 2, too, so the guidance stays in frame 1 there. Off, because the clusters differ: a 6WA has no place for a street. */
+-static int g_hud_street = 0;
++ * kind 2 the unit), and in kind 2 (F models, "L6 Kombi HUD") a frame 2 without the street. 1: the street in kind 2, too, so
++ * the guidance stays in frame 1 there, which BMW itself shows close to every turn. Seen in an F13 (23 Dec 2026); an F02
++ * without it missed the street (issue 4). 0: CPLSET/street.off, for a cluster that has no good place for a street. */
++static int g_hud_street = 1;
+ /* Which frame BMW starts a guidance in: 2 or 1. */
+ static int hud_frame_of(const unsigned char* o) {
+     unsigned road = hud_word(o + HUDR_ROAD);
+@@ -99,7 +100,7 @@ static int hud_areas_from(const unsigned char* o, int frame, HudAreas* to) {
+     to->dist = (unsigned char)(v[1] < 256 ? v[1] : 0); to->unit = (unsigned char)(v[2] < 256 ? v[2] : 0);
+     to->other = (unsigned char)(o[HUDR_KIND] == 2 && other < 256 && other != v[0] ? other : 0);
+     unsigned road = frame == 2 ? 0 : hud_word(o + HUDR_ROAD);
+-    to->road = (unsigned char)((o[HUDR_KIND] == 1 || g_hud_street) && road < 256 ? road : 0);     /* tried with the E60's head-up display only */
++    to->road = (unsigned char)((o[HUDR_KIND] == 1 || g_hud_street) && road < 256 ? road : 0);
+     to->wide = o[HUDR_KIND] == 2;
+     unsigned bar = frame == 2 ? 0 : hud_word(o + HUDR_BAR);
+     int free = bar && bar < 256 && bar != road;
+-- 
+2.43.0
+

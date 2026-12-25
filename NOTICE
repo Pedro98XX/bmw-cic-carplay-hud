@@ -17,7 +17,7 @@ The folder androidauto/ and the files androidauto-hud-v1.*.zip are NOT under GPL
 AAPlugin by josemalm32 and are under the PolyForm Noncommercial License 1.0.0, see androidauto/NOTICE.md.
 They are a separate library; the two parts only share a small memory area with the guidance.
 
-carplay-hud-v1.5.zip holds both, too: CPL/cicaalive is a standalone program derived from AAPlugin (source: cpl/src/dsp/ of
+carplay-hud-v1.5.*.zip holds both, too: CPL/cicaalive is a standalone program derived from AAPlugin (source: cpl/src/dsp/ of
 bmw-cic-mmi and androidauto/cicaalive/) under the PolyForm Noncommercial License 1.0.0, everything else is under GPL-3.0.
 So that whole file may only be used noncommercially, too.
 

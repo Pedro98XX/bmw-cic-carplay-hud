@@ -46,7 +46,7 @@ body:
     id: version
     attributes:
       label: Version dieses Projekts / Version of this project
-      placeholder: v1.1 / v1.3 / v1.4 / v1.5
+      placeholder: v1.1 / v1.3 / v1.4 / v1.5 / v1.5.1
     validations:
       required: true
   - type: input

@@ -12,7 +12,7 @@
 | Deine CarPlay-Version | Datei | Stand |
 |---|---|---|
 | **2026.12.19-pr2** | `carplay-hud-v1.3.zip` | bewährt, Android Auto mit Google Maps im E60 getestet |
-| **2026.12.19-pr2** | `carplay-hud-v1.5.zip` | neu, in dieser Fassung noch nicht im Auto getestet |
+| **2026.12.19-pr2** | `carplay-hud-v1.5.1.zip` | neu, in dieser Fassung noch nicht im Auto getestet |
 | **2026.12.16** | `carplay-hud-v1.1.zip` | Apple Maps im E60 auf der Straße getestet |
 
 Passt beides nicht zusammen, meldet CarPlay [Installation passt nicht](#carplay-meldet-installation-passt-nicht) (englisch
@@ -42,7 +42,7 @@ Ohne Protokoll geht es über **Extract FS0** im Installationsmenü, dann steht s
 
 1. **Sicherung:** Kopiere den ganzen Inhalt deines CarPlay-Sticks in einen Ordner auf dem PC. Den brauchst du für den Rückweg.
 2. Lade die passende Datei herunter und entpacke sie: [`carplay-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.3.zip),
-   [`carplay-hud-v1.5.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.5.zip) oder
+   [`carplay-hud-v1.5.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.5.1.zip) oder
    [`carplay-hud-v1.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.1/carplay-hud-v1.1.zip).
 3. Kopiere den Inhalt auf den Stick und lass vorhandene Dateien **überschreiben**. Ersetzt werden `CPL/libcicplay.so`,
    ab v1.3 auch `CPL/CPPlugin.so` und `CPL/CPPlugin.xml`, ab v1.5 auch `CPL/cicaalive`, und `CPLSET/switches.list`, neu ist `CPLSET/arrows.on`. Alles andere bleibt, auch dein Ordner `MFI`.
@@ -58,9 +58,9 @@ willst.
 
 **Balken aus:** eine Datei `arrows-bar.off` mit dem Inhalt `1` in `CPLSET` auf den Stick legen.
 
-**F-Modell:** Für den Straßennamen im Head-up-Display lege zusätzlich eine Datei `street.on` mit dem Inhalt `1` in
-`CPLSET` auf den Stick. Das ist mit CarPlay noch in keinem Auto getestet. Der E60 braucht sie nicht. Ab v1.5 werden die Namen für die kurze
-Zeile der F-Modelle passend gekürzt.
+**F-Modell:** Ab v1.5.1 kommt der Straßenname von selbst, passend gekürzt für die kurze Zeile der F-Modelle. Mit CarPlay ist das noch in keinem
+Auto bestätigt. Stört er in deinem Auto, lege eine Datei `street.off` mit dem Inhalt `1` in `CPLSET` auf den Stick. Bei v1.2 bis v1.5 ist er aus, dort
+schaltet ihn die Datei `street.on` mit dem Inhalt `1` ein. Der E60 braucht beides nicht.
 
 ### Einstellungen ab v1.5
 
@@ -178,7 +178,7 @@ stattdessen [Punkt 2](#2-einbau) und [Punkt 3](#3-android-auto-im-hud-ab-v12).
 **Einbau**
 
 1. Lade [`androidauto-hud-only-v1.4.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.4.zip) (im E61 und F13 getestet) oder
-   [`androidauto-hud-only-v1.5.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.5.zip) (neu, noch nicht im Auto getestet) herunter und entpacke es. v1.5 kommt einfach
+   [`androidauto-hud-only-v1.5.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.5.1.zip) (neu, noch nicht im Auto getestet) herunter und entpacke es. v1.5.1 kommt einfach
    über v1.4.
 2. Kopiere den Inhalt auf einen leeren FAT32-Stick. Nimm nicht deinen Android-Auto-Stick, sonst wird dort etwas überschrieben. `copie_scr.sh`
    muss in der obersten Ebene liegen.

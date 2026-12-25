@@ -12,7 +12,7 @@
 | Your CarPlay version | File | Status |
 |---|---|---|
 | **2026.12.19-pr2** | `carplay-hud-v1.3.zip` | proven, Android Auto with Google Maps tested in an E60 |
-| **2026.12.19-pr2** | `carplay-hud-v1.5.zip` | new, this build has not been tested in a car yet |
+| **2026.12.19-pr2** | `carplay-hud-v1.5.1.zip` | new, this build has not been tested in a car yet |
 | **2026.12.16** | `carplay-hud-v1.1.zip` | Apple Maps tested on the road in an E60 |
 
 If they do not match, CarPlay says [Unsupported Install](#carplay-says-unsupported-install). None of these files is made for
@@ -41,7 +41,7 @@ the install menu; the version is then in `CICVER/L6Version.txt`. Never pass on `
 
 1. **Backup:** copy everything on your CarPlay stick to a folder on your PC. You need it for the way back.
 2. Download the file that fits and unpack it: [`carplay-hud-v1.3.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.3.zip),
-   [`carplay-hud-v1.5.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.5.zip) or
+   [`carplay-hud-v1.5.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/carplay-hud-v1.5.1.zip) or
    [`carplay-hud-v1.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/releases/download/V1.1/carplay-hud-v1.1.zip).
 3. Copy the contents to the stick and let them **overwrite** existing files. This replaces `CPL/libcicplay.so`, from
    v1.3 on also `CPL/CPPlugin.so` and `CPL/CPPlugin.xml`, from v1.5 on also `CPL/cicaalive`, and `CPLSET/switches.list`, and adds `CPLSET/arrows.on`. Everything else stays, including your `MFI` folder.
@@ -57,9 +57,9 @@ to go back.
 
 **Bar off:** put a file `arrows-bar.off` containing `1` into `CPLSET` on the stick.
 
-**F model:** for the street name in the head-up display, also put a file `street.on` containing `1` into `CPLSET` on the
-stick. With CarPlay this has not been tested in any car yet. The E60 does not need it. From v1.5 on the names are cut to fit the short line of the
-F models.
+**F model:** from v1.5.1 on the street name shows up by itself, cut to fit the short line of the F models. With CarPlay this is not confirmed in any car
+yet. If it is in the way in your car, put a file `street.off` containing `1` into `CPLSET` on the stick. In v1.2 to v1.5 it is off, there the file
+`street.on` containing `1` switches it on. The E60 needs neither.
 
 ### Options from v1.5 on
 
@@ -177,7 +177,7 @@ This applies to v1.5, too. For a CIC that only has Android Auto. You do not need
 **Installation**
 
 1. Download [`androidauto-hud-only-v1.4.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.4.zip) (tested in an E61 and an F13) or
-   [`androidauto-hud-only-v1.5.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.5.zip) (new, not tested in a car yet) and unpack it. v1.5 simply goes over v1.4.
+   [`androidauto-hud-only-v1.5.1.zip`](https://github.com/Pedro98XX/bmw-cic-hud-carplay/raw/main/download/androidauto-hud-only-v1.5.1.zip) (new, not tested in a car yet) and unpack it. v1.5.1 simply goes over v1.4.
 2. Copy the contents to an empty FAT32 stick. Do not use your Android Auto stick, files on it would be overwritten. `copie_scr.sh` must be in the
    main folder.
 3. Park the car, disconnect the phone, ignition or engine on, and wait about 2 minutes until the CIC has started completely.
